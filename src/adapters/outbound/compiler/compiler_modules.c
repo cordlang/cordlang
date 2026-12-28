@@ -185,7 +185,9 @@ int load_module_into(Node *dst_root, const char *from_file,
     return -1;
   }
 
-  int added = cord_insert(visited, resolved);
+  char *canonical = path_make_abs(resolved);
+  int added = canonical ? cord_insert(visited, canonical) : -1;
+  free(canonical);
   if (added <= 0) {
     free(resolved);
     if (added < 0) snprintf(errbuf, errlen, "out of memory indexing modules");

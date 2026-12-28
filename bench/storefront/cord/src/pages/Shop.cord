@@ -2,7 +2,7 @@ use ../components/Coffee
 def Shop
   state q="",bag="",name="",email="",address="",status=0
   fetch beans="/beans.json" cache=120 retries=2
-  computed visible=(beans||[]).filter(b=>(b.name+" "+b.region+" "+b.notes).toLowerCase().includes(q.trim().toLowerCase()))
+  @search visible beans q name region notes
   computed empty=beans && !visible.length
   computed lines=(beans||[]).filter(b=>bag.includes(b.code))
   computed total=lines.reduce((sum,b)=>sum+b.price*(bag.split(b.code).length-1),0)
@@ -11,24 +11,24 @@ def Shop
   computed result=short||badAddress?1:2
   computed tried=status===1
   computed done=status===2
-  main class=shop
+  main.shop
     header
       b "loma."
       span "Café de Colombia"
       a "Bolsa (#{bag.length})" href="#bolsa"
-    section class=hero
+    section.hero
       small "COSECHA  01    /    2026"
       h1 "De la finca a tu taza."
       p "Seis cafés de origen. Tueste en lotes pequeños."
-    div class=workspace
-      section class=collection
-        div class=tools
+    div.workspace
+      section.collection
+        div.tools
           h2 "Cafés de origen"
           input search bind=q aria-label="Buscar café" placeholder="Buscar región o sabor"
         @status beansLoading "Cargando cafés…"
         @alert beansError "No pudimos cargar el catálogo. Recarga la página."
         @status empty "Sin resultados"
-        grid class=catalog cols=1 md:cols=2 lg:cols=3
+        grid.catalog cols=1 md:cols=2 lg:cols=3
           for bean in visible key=bean.code
             Coffee variant=full bean=bean bag=bag update=setBag
       aside id=bolsa
@@ -39,7 +39,7 @@ def Shop
         else
           if total
             for b in lines key=b.code
-              div class=line
+              div.line
                 span "#{b.name} × #{bag.split(b.code).length-1}"
                 btn "Quitar" @click=setBag(bag.replace(b.code,""))
             strong "Total $#{total}" aria-live=polite

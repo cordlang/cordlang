@@ -6,12 +6,12 @@ Este plan combina el estudio de rendimiento sobre 0b498eab con las propuestas de
 
 | Medición o200k_base | Base Cord | Cord actual | Referencia JSX | Ahorro actual frente a JSX |
 |---|---:|---:|---:|---:|
-| Interfaz | 806 | 770 | 1.353 | 43,1 % |
-| Interfaz, CSS y catálogo | 2.392 | 2.356 | 2.939 | 19,8 % |
+| Interfaz | 806 | 726 | 1.353 | 46,3 % |
+| Interfaz, CSS y catálogo | 2.392 | 2.312 | 2.939 | 21,3 % |
 
-La diferencia incremental es de 36 tokens. CSS y datos comunes suman 1.586. La meta del 80 % exige un máximo de 587 tokens para toda la tienda frente a esta referencia. Priorizar un sistema de diseño reutilizable y medir también React con las mismas facilidades. Declarar el coste de crear esos recursos y cuántas veces se reutilizan. Los precios, nombres y reglas específicas deben contabilizarse simétricamente.
+La diferencia incremental es de 80 tokens. CSS y datos comunes suman 1.586. La meta del 80 % exige un máximo de 587 tokens para toda la tienda frente a esta referencia. Priorizar un sistema de diseño reutilizable y medir también React con las mismas facilidades. Declarar el coste de crear esos recursos y cuántas veces se reutilizan. Los precios, nombres y reglas específicas deben contabilizarse simétricamente.
 
-Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 611 al leer el archivo. El 89,4 % se aplica exclusivamente a esa consulta. El resumen omite expresiones y contenido visual. Incluir lecturas posteriores en la evaluación del agente.
+Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 573 al leer el archivo. El 88,7 % se aplica exclusivamente a esa consulta. El resumen omite expresiones y contenido visual. Incluir lecturas posteriores en la evaluación del agente.
 
 [Reproducción y límites](../bench/storefront/README.md) · [Sintaxis experimental](SPEC.md#experimental-ui-directives)
 
@@ -21,27 +21,27 @@ Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 611 a
 |---|---|---|
 | C01 | Captura de mensajes PowerShell sin formato de tabla y búsqueda literal | Confirmar en Windows |
 | C02 | Conjuntos dinámicos de nombres y contextos, rutas dinámicas, análisis sin tope de 256 | Ampliar pruebas de contextos anidados |
-| C03 | Conjunto de rutas visitadas con hash, prueba hasta 1.000 imports directos | Grafo de ciclos, diamantes y alias |
+| C03 | Conjunto de rutas visitadas con hash, 1.000 imports, ciclos y diamantes | Alias entre plataformas |
 | C04 | Manifiesto de fuentes, recuentos por archivo y hashes de Loma | Incluir todos los casos y fijar entorno CI |
-| C05 | Medianas y p95 de procesos completos | Desglosar memoria y tiempos por fase |
+| C05 | Medianas, p95 y tiempos de CPU por fase | Memoria por fase |
 | C06 | Loma y casos pequeños existentes | Corpus de reserva de 60 aplicaciones y 20 ediciones |
 | C07 | Lexer con reserva proporcional | Prototipo de arena condicionado a perfiles |
 | C08 | Snapshots independientes con propiedad de memoria explícita | Internado, FileId y spans |
 | C09 | Pendiente | IR tipado de expresiones, lecturas y escrituras |
 | C10 | Pendiente | Actualizaciones de estado y orden de eventos |
 | C11 | Pendiente | Estilos y variantes sin colisiones con props |
-| C12 | Migración de pares canónicos verificando cuatro salidas | Reescritura por AST con comentarios y mapas |
+| C12 | 2.000 reescrituras canónicas verificando cuatro salidas | Reescritura por AST con comentarios y mapas |
 | C13 | Pendiente | Esquema de diseño, slots y componentes tipados |
 | C14 | Campos de texto y correo, avisos y validación HTML | Validación de tipos, comparación con formularios React reutilizables |
-| C15 | Pendiente | Tablas, identidad y estados de recursos |
+| C15 | @search y @table con clave | Tipos y estados de recursos |
 | C16 | Caché opcional de AST sin resolver en WASM | Sesión con grafo y diagnósticos persistentes |
 | C17 | Comparación de contenido y 500 llamadas WASM frente a respuestas sin caché | Secuencias de proyectos diversos e invalidación transitiva |
-| C18 | Playground activa la sesión y preview compara el contenido en caché | LSP incremental, cancelación y perfiles de latencia |
+| C18 | Caché de AST en playground, preview y LSP | LSP incremental, cancelación y perfiles de latencia |
 | C19 | Se conserva el paso opcional compact-flags | Nuevas optimizaciones seguras de IR y medición de renders |
 | C20 | Resumen de declaraciones y guía breve de formularios | Generación desde esquema, paginación y presupuesto |
 | C21 | Rechazo de opciones inválidas con posición | Diagnósticos diferenciales y correcciones locales |
 | C22 | Edición textual por componente con revisión y reemplazo de un archivo | Operaciones AST tipadas y transacciones multiarchivo |
-| C23 | Agregador de sesiones con distribución y coste por éxito | Ejecutar ensayos independientes con telemetría real |
+| C23 | Workflow manual y agregador de sesiones con distribución y coste por éxito | Ejecutar ensayos independientes con telemetría real |
 | C24 | Documentación y ejemplos bilingües de resultados | Migración completa, ABI, publicación y validación multiplataforma |
 
 ## Cómo usar los prototipos

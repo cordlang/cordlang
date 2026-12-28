@@ -144,7 +144,7 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       continue;
     }
     if (!strncmp(c->name, "aria-", 5) || !strncmp(c->name, "data-", 5) ||
-        !strcmp(c->name, "role") || !strcmp(c->name, "autocomplete") ||
+        !strcmp(c->name, "scope") || !strcmp(c->name, "role") || !strcmp(c->name, "autocomplete") ||
         !strcmp(c->name, "minlength") || !strcmp(c->name, "maxlength") ||
         !strcmp(c->name, "tabindex") || !strcmp(c->name, "pattern")) {
       char escaped[1024];

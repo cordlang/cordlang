@@ -8,6 +8,7 @@ typedef struct {
   Lexer *lexer;
   Token current;
   AST *ast;
+  Node *component; /* borrowed while parsing a def */
   int had_error;
   const char *error_msg;
   int error_line;

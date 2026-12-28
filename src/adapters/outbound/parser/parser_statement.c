@@ -2,6 +2,19 @@
 
 #include "domain/interpreter/interp.h"
 
+static int writable_field(const Parser *p, const char *name) {
+  const Node *scope = p->component ? p->component : p->ast->root;
+  for (size_t i = 0; i < scope->children_len; i++) {
+    const Node *group = scope->children[i];
+    if (group->type != NODE_STATE_DECL) continue;
+    for (size_t j = 0; j < group->children_len; j++) {
+      const Node *state = group->children[j];
+      if (state->value && !strcmp(state->value, name)) return 1;
+    }
+  }
+  return 0;
+}
+
 /* Lower compact UI directives before IR conversion, sharing all emitters. */
 static Node *ui_directive(Parser *p, Token directive, const char *kind) {
   parser_advance(p);
@@ -54,6 +67,8 @@ static Node *ui_directive(Parser *p, Token directive, const char *kind) {
   while (parser_match(p, TOKEN_NEWLINE)) {}
   if (parser_peek(p).type == TOKEN_INDENT)
     parser_fail(p, "UI directives cannot contain children", line, col);
+  if (field && !writable_field(p, name))
+    parser_fail(p, "Declare writable state before @field", id.line, id.col);
   return root;
 }
 
@@ -72,6 +87,15 @@ Node *parser_parse_stmt(Parser *p) {
     if (parser_peek(p).type == TOKEN_IDENTIFIER) {
       Token id = parser_peek(p);
       char *idk = parser_token_str(id);
+      if (idk && !strcmp(idk, "search")) {
+        parser_fail(p, "@search belongs directly inside def", id.line, id.col);
+        free(idk);
+        return NULL;
+      }
+      if (idk && !strcmp(idk, "table")) {
+        free(idk);
+        return parser_table(p);
+      }
       if (idk && (!strcmp(idk, "field") || !strcmp(idk, "status") || !strcmp(idk, "alert"))) {
         Node *result = ui_directive(p, id, idk);
         free(idk);

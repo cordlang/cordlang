@@ -120,6 +120,7 @@ static inline int cord_is_dom_attr(const char *name) {
           strcmp(name, "to") == 0 || strcmp(name, "src") == 0 ||
           strcmp(name, "alt") == 0 || strcmp(name, "target") == 0 ||
           strcmp(name, "rel") == 0 || strcmp(name, "role") == 0 ||
+          strcmp(name, "scope") == 0 ||
           strcmp(name, "title") == 0 || strcmp(name, "for") == 0 ||
           strcmp(name, "action") == 0 || strcmp(name, "method") == 0 ||
           strcmp(name, "disabled") == 0 || strcmp(name, "checked") == 0 ||

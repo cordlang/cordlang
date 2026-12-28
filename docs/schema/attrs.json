@@ -22,7 +22,7 @@
   "densityValues": ["compact", "comfortable", "spacious"],
   "domAttrs": [
     "id", "name", "type", "value", "placeholder", "href", "to", "src", "alt",
-    "target", "rel", "role", "aria-label", "aria-labelledby", "aria-describedby", "aria-hidden", "aria-expanded", "aria-current", "title", "for", "action", "method", "disabled",
+    "target", "rel", "role", "scope", "aria-label", "aria-labelledby", "aria-describedby", "aria-hidden", "aria-expanded", "aria-current", "title", "for", "action", "method", "disabled",
     "checked", "readonly", "required", "multiple", "maxlength", "min", "max",
     "step", "pattern", "autocomplete", "tabindex", "class", "style",
     "bind", "key", "use", "transition", "layout", "lazy", "fallback",

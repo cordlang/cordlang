@@ -29,7 +29,7 @@ int cord_looks_like_bool(const char *s) {
 
 int cord_is_dom_a11y_or_data_attr(const char *name) {
   if (!name || !*name) return 0;
-  if (strcmp(name, "role") == 0) return 1;
+  if (!strcmp(name, "role") || !strcmp(name, "scope")) return 1;
   if (strncmp(name, "aria-", 5) == 0) return 1;
   if (strncmp(name, "data-", 5) == 0) return 1;
   return 0;

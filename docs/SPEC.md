@@ -224,6 +224,13 @@ def Profile
 
 - `@field NAME "LABEL" [email] [required]` produces a wrapping label and an input bound to NAME. The default type is text. Use an existing writable state variable.
 - `@alert CONDITION "MESSAGE"` and `@status CONDITION "MESSAGE"` produce a conditional paragraph with the corresponding ARIA role.
-- Names must be simple identifiers. The compiler validates spelling and option order. It does not yet prove that every identifier is declared or writable. Directives do not take a nested block. Use explicit labels and inputs for custom attributes.
+- Names must be simple identifiers. The compiler validates spelling and option order. @field requires declared state. Other references are not fully type checked. Directives do not take a nested block. Use explicit labels and inputs for custom attributes.
 
 Use `cordlang ai context --forms` for a short reminder and `cordlang ai inspect NAME [project]` to show declaration lines without their values. The single-file optimizer accepts `node bench/compare/compact.cjs file.cord --expand-ui` for canonical directive expansion. Both modes verify the generated output on all four targets before printing a candidate.
+
+### Experimental collections and profiling
+
+- Before markup, `@search visible beans q name region notes` defines a computed list filtered by the query across the named fields.
+- In markup, `@table item items id name "Name" price "Price"` renders rows keyed by item.id and column headers with scope="col".
+- Use `section.shop` for `section class=shop`. The shorthand also supports div, main, grid, row, col and article.
+- Set `CORDLANG_PROFILE=1` during native compilation to print CPU clock ticks by phase on stderr.

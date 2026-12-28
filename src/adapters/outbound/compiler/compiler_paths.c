@@ -42,8 +42,13 @@ static char *path_collapse(const char *path) {
   }
 
   int is_abs = (tmp[0] == '/');
-  char *stack[128];
-  int n = 0;
+  /* Each nonempty segment consumes at least one byte plus a separator. */
+  char **stack = calloc(strlen(path) / 2 + 1, sizeof(*stack));
+  if (!stack) {
+    free(tmp);
+    return NULL;
+  }
+  size_t n = 0;
   char *tok = strtok(tmp, "/");
   while (tok) {
     if (strcmp(tok, ".") == 0) {
@@ -51,7 +56,7 @@ static char *path_collapse(const char *path) {
     } else if (strcmp(tok, "..") == 0) {
       if (n > 0) n--;
     } else if (tok[0] != '\0') {
-      if (n < 128) stack[n++] = tok;
+      stack[n++] = tok;
     }
     tok = strtok(NULL, "/");
   }
@@ -59,12 +64,13 @@ static char *path_collapse(const char *path) {
   size_t cap = strlen(path) + 4;
   char *out = malloc(cap);
   if (!out) {
+    free(stack);
     free(tmp);
     return NULL;
   }
   size_t o = 0;
   if (is_abs) out[o++] = '/';
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     if (i > 0) out[o++] = '/';
     size_t tl = strlen(stack[i]);
     memcpy(out + o, stack[i], tl);
@@ -76,6 +82,7 @@ static char *path_collapse(const char *path) {
   } else {
     out[o] = '\0';
   }
+  free(stack);
   free(tmp);
   return out;
 }

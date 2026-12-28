@@ -48,6 +48,7 @@ int g_shutdown = 0;
     return;
   }
   if (strcmp(method, "exit") == 0) {
+    compiler_session_enable(0);
     exit(g_shutdown ? 0 : 1);
   }
   if (strcmp(method, "textDocument/didOpen") == 0 ||
@@ -114,6 +115,7 @@ int lsp_service_run(void) {
 #endif
   char *msg = malloc(MAX_MSG);
   if (!msg) return 1;
+  compiler_session_enable(1);
 
   for (;;) {
     char header[256];
@@ -121,6 +123,7 @@ int lsp_service_run(void) {
     /* Read headers */
     for (;;) {
       if (!fgets(header, sizeof(header), stdin)) {
+        compiler_session_enable(0);
         free(msg);
         return 0;
       }
@@ -131,6 +134,7 @@ int lsp_service_run(void) {
     if (content_len == 0 || content_len >= MAX_MSG) continue;
     size_t got = fread(msg, 1, content_len, stdin);
     if (got != content_len) {
+      compiler_session_enable(0);
       free(msg);
       return 1;
     }

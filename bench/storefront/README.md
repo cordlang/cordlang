@@ -27,10 +27,10 @@ The single authored implementation in each language uses the same [CSS](cord/pub
 
 | Encoding | Cord UI | React UI | Reduction | CSS + data | Cord total | React total | Reduction |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| o200k_base | 770 | 1,353 | 43.1% | 1,586 | 2,356 | 2,939 | 19.8% |
-| cl100k_base | 788 | 1,332 | 40.8% | 1,592 | 2,380 | 2,924 | 18.6% |
+| o200k_base | 726 | 1,353 | 46.3% | 1,586 | 2,312 | 2,939 | 21.3% |
+| cl100k_base | 748 | 1,332 | 43.8% | 1,592 | 2,340 | 2,924 | 20.0% |
 
-Adding the cost of a single `cordlang ai context --mini` to Cord alone leaves **15.5%** and **14.3%** savings respectively. This is a sensitivity calculation. Neither the total bill for authoring a site nor the success rate of independent model sessions can be inferred from file lengths. A CSS-heavy site has less room for savings. Share a design system between pages and avoid resending it on each edit.
+Adding the cost of a single `cordlang ai context --mini` to Cord alone leaves **17.0%** and **15.7%** savings respectively. This is a sensitivity calculation. Neither the total bill for authoring a site nor the success rate of independent model sessions can be inferred from file lengths. A CSS-heavy site has less room for savings. Share a design system between pages and avoid resending it on each edit.
 
 ### Behavior verified
 
@@ -52,8 +52,14 @@ The summary counts cached input once, includes failed attempts in the numerator,
 
 ### Compact forms and session checks
 
-Run `node bench/storefront/count.cjs --manifest` for LF-normalized SHA-256 hashes and per-file token counts. The canonical expansion of the three fields and five messages restores 806 / 824 UI tokens. The compact source saves 36 in each encoding. The Shop summary from `cordlang ai inspect Shop bench/storefront/cord` is 65 o200k tokens against 611 for the file. It omits implementation details. Count any subsequent reads as part of agent usage.
+Run `node bench/storefront/count.cjs --manifest` for LF-normalized SHA-256 hashes and per-file token counts. The canonical expansion of the fields, messages, search and compact syntax restores 806 / 824 UI tokens. The compact source saves 80 and 76 respectively. The Shop summary from `cordlang ai inspect Shop bench/storefront/cord` is 65 o200k tokens against 573 for the file. It omits implementation details. Count any subsequent reads as part of agent usage.
 
 Run `python3 bench/storefront/profile.py` for 25 complete process timings per command after three warmups. Browser checks also compare 500 deterministic WASM calls using three versions of Coffee (original, same-length edit, invalid) with cold responses on four targets. They verify cache hits and reset. See [the research plan](../../docs/TOKEN_ECONOMY.md) for coverage limits.
 
 The paired report includes total tokens per successful task across all attempts and separate p10, median and p90 savings on matched successes only. Supply all attempts, keep separate manifests for creation and maintenance, and exclude logs containing incomplete or unmetered turns from published comparisons.
+
+### GitHub Actions
+
+[Loma token benchmark](../../.github/workflows/loma.yml) measures source and runs the browser checks on pull requests to master or main. Manual runs default to the same checks. To collect actual usage after the workflow lands on the default branch, add an Actions secret named `OPENAI_API_KEY`. Under Actions, select **Loma token benchmark → Run workflow** on a trusted revision and enable **metered**. This spends API credits. The default pilot allows one pair with two attempts per side, up to four requests with 6,000 output tokens each. Repairs resend the task, prior submission and diagnostics.
+
+The judge first replays both controls offline in Docker. Each submission gets the same CSS, catalog and brief. Cord also receives a counted syntax example. Both build to React. This measures UI generation against supplied assets, excluding asset creation, human work and external agent tools. Inspect `metered/report.json`, `pairs.json` and usage JSONL in the run artifact within 14 days. The primary metric divides all input and output tokens by successful tasks on each side. A lower Cord pass rate or no matched successes makes the threshold inconclusive. One pilot cannot establish a general savings rate.

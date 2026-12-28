@@ -1,0 +1,87 @@
+name: Loma token benchmark
+on:
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+    inputs:
+      metered:
+        type: boolean
+        description: Generate paired solutions with the paid OpenAI API
+        default: false
+      model:
+        type: string
+        description: Model ID supporting structured Responses
+        default: gpt-4.1-mini
+      pairs:
+        type: choice
+        description: Independent pairs
+        options: ['1', '2', '3', '4', '5']
+        default: '1'
+      attempts:
+        type: choice
+        description: Maximum calls per side per pair including repairs
+        options: ['1', '2', '3']
+        default: '2'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Prepare tools
+        run: |
+          make
+          npm install --prefix "$RUNNER_TEMP/tools" gpt-tokenizer@3.4.0
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/pip" install playwright==1.51.0
+          "$RUNNER_TEMP/venv/bin/python" -m playwright install --with-deps chromium
+          mkdir results
+      - name: Source counts and cold compiler timings
+        run: |
+          python -B bench/storefront/meter/test_meter.py
+          node bench/compare/roundtrip.cjs
+          node bench/storefront/count.cjs --manifest | tee results/source.jsonl
+          python bench/storefront/profile.py > results/timing.json
+          echo '## Loma · source tokens only' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          grep '"cordTotal"' results/source.jsonl >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+      - name: Validate Loma storefronts and WASM
+        run: |
+          set -o pipefail
+          python bench/storefront/check.py | tee results/browser.log
+      - name: Build isolated judge and replay both controls
+        if: github.event_name == 'workflow_dispatch' && inputs.metered
+        run: |
+          mkdir "$RUNNER_TEMP/loma"
+          python bench/storefront/meter/seed.py "$RUNNER_TEMP/loma/image"
+          docker build -t loma-judge "$RUNNER_TEMP/loma/image"
+          python bench/storefront/meter/replay.py "$RUNNER_TEMP/loma"
+      - name: Generate and evaluate paired submissions
+        if: github.event_name == 'workflow_dispatch' && inputs.metered
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          MODEL: ${{ inputs.model }}
+          PAIRS: ${{ inputs.pairs }}
+          ATTEMPTS: ${{ inputs.attempts }}
+        run: |
+          python bench/storefront/meter/run.py results/metered --model "$MODEL" --pairs "$PAIRS" --attempts "$ATTEMPTS"
+      - name: Save usage, build and browser evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: loma-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/
+          retention-days: 14
+          if-no-files-found: warn

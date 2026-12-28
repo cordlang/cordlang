@@ -92,6 +92,8 @@ Node *parser_parse_def(Parser *p) {
   while (parser_peek(p).type == TOKEN_NEWLINE) parser_advance(p);
 
   if (parser_peek(p).type != TOKEN_INDENT) return def;
+  Node *outer_component = p->component;
+  p->component = def;
   parser_advance(p); /* INDENT */
 
   while (parser_peek(p).type != TOKEN_DEDENT && parser_peek(p).type != TOKEN_EOF) {
@@ -103,7 +105,16 @@ Node *parser_parse_def(Parser *p) {
     }
 
     if (parser_peek(p).type == TOKEN_AT) {
-      Node *directive = parser_parse_stmt(p);
+      Token next = {0};
+      if (p->lexer->token_pos + 1 < p->lexer->tokens_len)
+        next = p->lexer->tokens[p->lexer->token_pos + 1];
+      Node *directive;
+      if (next.type == TOKEN_IDENTIFIER && next.len == 6 && !memcmp(next.start, "search", 6)) {
+        parser_advance(p);
+        directive = parser_search(p);
+      } else {
+        directive = parser_parse_stmt(p);
+      }
       if (directive) node_add_child(def, directive);
       continue;
     }
@@ -230,5 +241,6 @@ Node *parser_parse_def(Parser *p) {
   }
 
   if (parser_peek(p).type == TOKEN_DEDENT) parser_advance(p);
+  p->component = outer_component;
   return def;
 }

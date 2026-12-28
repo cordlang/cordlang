@@ -57,6 +57,7 @@ $Srcs = @(
   "src/adapters/outbound/parser/parser_react_declarations.c",
   "src/adapters/outbound/parser/parser_react_effects.c",
   "src/adapters/outbound/parser/parser_react_resources.c",
+  "src/adapters/outbound/parser/parser_collection.c",
   "src/adapters/outbound/parser/parser_statement.c",
   "src/adapters/outbound/parser/parser_style_attrs.c",
   "src/adapters/outbound/compiler/compiler.c",

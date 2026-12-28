@@ -147,8 +147,12 @@
   ctx->has_favicon = exists_under(dir, "public/favicon.ico");
   ctx->has_logo_svg = exists_under(dir, "public/logo.svg");
   ctx->bust = dev_server_project_stamp(dir);
+  compiler_session_enable(1);
   return 0;
 }
 
- void preview_ctx_free(PreviewCtx *ctx) { cache_clear(ctx); }
+void preview_ctx_free(PreviewCtx *ctx) {
+  cache_clear(ctx);
+  compiler_session_enable(0);
+}
 

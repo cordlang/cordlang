@@ -32,6 +32,6 @@ function rewrite(source, expand = false) {
     }
     out.push(line);
   }
-  return out.join('\n');
+  return require('./collections.cjs')(out.join('\n'), expand);
 }
 module.exports = rewrite;

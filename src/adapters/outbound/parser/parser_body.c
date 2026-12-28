@@ -41,7 +41,23 @@ Node *parser_parse_element(Parser *p) {
 
   Token tag_tok = parser_advance(p);
   char *tag_name = parser_token_str(tag_tok);
+  /* A static class on a native container. Leave dotted component names alone. */
+  char *dot = strchr(tag_name, '.');
+  if (dot && dot[1] && !strchr(dot + 1, '.')) {
+    *dot = 0;
+    if (strcmp(tag_name, "div") && strcmp(tag_name, "section") &&
+        strcmp(tag_name, "main") && strcmp(tag_name, "article") &&
+        strcmp(tag_name, "grid") && strcmp(tag_name, "row") && strcmp(tag_name, "col")) {
+      *dot = '.';
+      dot = NULL;
+    }
+  } else dot = NULL;
   Node *element = node_adopt(NODE_ELEMENT, tag_name, tag_tok.line, tag_tok.col);
+  if (dot) {
+    Node *attr = node_create(NODE_ATTR, "class", tag_tok.line, tag_tok.col);
+    attr->value2 = strdup(dot + 1);
+    node_add_child(element, attr);
+  }
 
   if (parser_match(p, TOKEN_EQUALS)) {
     Token t = parser_peek(p);
