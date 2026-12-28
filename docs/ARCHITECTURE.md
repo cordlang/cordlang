@@ -216,3 +216,7 @@ Dynamic plugins (`dlopen` / WASM) are **out of scope** for H3.
 ## Compact text
 
 The element parser lowers `tag=path` directly into NODE_INTERPOLATION. Backends consume the existing IR. [Behavioral coverage](../tests/regression/catalog-branches/README.md) exercises nested branches and fetched rows.
+
+## Storefront integration
+
+The lexer marks the position after an assignment for single-line computed expressions. Fetch policy options lower to IR attributes. The four official emitters share fetch_policy.h. Native ESM passes an optional loader into its resource runtime. [Example and test instructions](../bench/storefront/README.md).

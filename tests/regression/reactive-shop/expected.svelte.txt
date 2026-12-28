@@ -1,0 +1,39 @@
+<!-- ===== src/components/Badge.svelte ===== -->
+<!-- cordlang: source=src/components/Badge.cord -->
+<script>
+  let { variant, amount, update } = $props();
+  let doubled = $derived(amount * 2);
+</script>
+
+<button class="btn" onclick={() => update(amount + 1)}>
+  {doubled}
+</button>
+
+<!-- ===== src/components/Parent.svelte ===== -->
+<!-- cordlang: source=src/components/Parent.cord -->
+<script>
+  import Badge from './Badge.svelte';
+  let n = $state(1);
+  let q = $state('');
+  let found = $derived(q.trim().includes("a"));
+  function setN(v) { n = typeof v === 'function' ? v(n) : v; }
+  function setQ(v) { q = typeof v === 'function' ? v(q) : v; }
+</script>
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 panel">
+  <input bind:value={q} name="q" required aria-label="Find" type="search" />
+  <Badge variant="dark" amount={n} update={setN} />
+  {#if found}
+    <button class="btn" onclick={() => setQ("")}>
+      Reset
+    </button>
+  {/if}
+</div>
+
+<!-- ===== src/App.svelte ===== -->
+<!-- cordlang: source=src/app.cord -->
+<script>
+  import Badge from './components/Badge.svelte';
+</script>
+
+<Badge />

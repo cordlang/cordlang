@@ -265,3 +265,7 @@ Regresiones: `tests/regression/esm-attr-not-identifier/`,
 ## Compact text extension
 
 `h2=item.name bold` expands to `h2 "#{item.name}" bold`. Rebuild the CLI or WASM module before using the extension. Previously compiled playground bundles may only accept quoted interpolation.
+
+## Storefront integration
+
+State setters are available as callback props. The preview server uses no-store. A cacheable API response is required for session reuse. [Example and test instructions](../bench/storefront/README.md).

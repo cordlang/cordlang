@@ -50,7 +50,10 @@ int svelte_scaffold_write_vite_skeleton(const char *project_dir, const char *out
       "  preprocess: vitePreprocess(),\n"
       "}\n";
 
-  char html[1024];
+  char *site = fs_join(project_dir, "public/site.css");
+  int has_site = site && fs_exists(site);
+  free(site);
+  char html[2048];
   snprintf(html, sizeof(html),
            "<!doctype html>\n"
            "<html lang=\"%s\">\n"
@@ -58,13 +61,14 @@ int svelte_scaffold_write_vite_skeleton(const char *project_dir, const char *out
            "    <meta charset=\"UTF-8\" />\n"
            "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n"
            "    <title>%s</title>\n"
-           "  </head>\n"
+           "%s  </head>\n"
            "  <body>\n"
            "    <div id=\"app\"></div>\n"
            "    <script type=\"module\" src=\"/src/main.js\"></script>\n"
            "  </body>\n"
            "</html>\n",
-           lang_e, title_e);
+           lang_e, title_e,
+           has_site ? "    <link rel=\"stylesheet\" href=\"/site.css\" />\n" : "");
 
   const char *main_js =
       "import { mount } from 'svelte'\n"

@@ -1,0 +1,64 @@
+use ../components/Coffee
+def Shop
+  state q="",bag="",name="",email="",address="",status=0
+  fetch beans="/beans.json" cache=120 retries=2
+  computed visible=(beans||[]).filter(b=>(b.name+" "+b.region+" "+b.notes).toLowerCase().includes(q.trim().toLowerCase()))
+  computed empty=beans && !visible.length
+  computed lines=(beans||[]).filter(b=>bag.includes(b.code))
+  computed total=lines.reduce((sum,b)=>sum+b.price*(bag.split(b.code).length-1),0)
+  computed short=name.trim().length<3
+  computed badAddress=address.trim().length<8
+  computed result=short||badAddress?1:2
+  computed tried=status===1
+  computed done=status===2
+  main class=shop
+    header
+      b "loma."
+      span "Café de Colombia"
+      a "Bolsa (#{bag.length})" href="#bolsa"
+    section class=hero
+      small "COSECHA  01    /    2026"
+      h1 "De la finca a tu taza."
+      p "Seis cafés de origen. Tueste en lotes pequeños."
+    div class=workspace
+      section class=collection
+        div class=tools
+          h2 "Cafés de origen"
+          input search bind=q aria-label="Buscar café" placeholder="Buscar región o sabor"
+        if beansLoading
+          p "Cargando cafés…" role=status
+        if beansError
+          p "No pudimos cargar el catálogo. Recarga la página." role=alert
+        if empty
+          p "Sin resultados" role=status
+        grid class=catalog cols=1 md:cols=2 lg:cols=3
+          for bean in visible key=bean.code
+            Coffee variant=full bean=bean bag=bag update=setBag
+      aside id=bolsa
+        h2 "Tu bolsa"
+        if done
+          p "Pedido de prueba confirmado" role=status
+          a "Volver a empezar" href="/"
+        else
+          if total
+            for b in lines key=b.code
+              div class=line
+                span "#{b.name} × #{bag.split(b.code).length-1}"
+                btn "Quitar" @click=setBag(bag.replace(b.code,""))
+            strong "Total $#{total}" aria-live=polite
+            form @submit=setStatus(result)
+              label "Nombre"
+                input text bind=name required
+              label "Correo"
+                input email bind=email required
+              label "Dirección"
+                input text bind=address required
+              if tried
+                if short
+                  p "Escribe tu nombre completo" role=alert
+                if badAddress
+                  p "Completa tu dirección" role=alert
+              btn "Confirmar pedido" type=submit variant=primary
+          else
+            p "Elige un café para empezar."
+    footer "Loma · 250 g por bolsa · Precios en COP · Tienda de demostración"

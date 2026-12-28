@@ -166,7 +166,7 @@ const onMsg = useEffectEvent(handleMessage);
 
 | React | Cordlang |
 |-------|----------|
-| `useMemo(() => expr, deps)` | `computed name = expr` o `memo name = expr` |
+| `const value = expr` | `computed name = expr` o `memo name = expr` |
 | `useCallback(fn, deps)` | `callback name = fn deps=(a)` |
 | `useTransition` | `transition isPending, startTransition` |
 | `useDeferredValue(x)` | `deferred deferredX = x` |
@@ -418,3 +418,7 @@ Ver `examples/react_hooks.cord`, `examples/phase_d_hooks.cord`,
 ## Compact text extension
 
 `h2=item.name bold` expands to `h2 "#{item.name}" bold`. Numeric zero in an if condition renders no text. Nested conditions preserve the loop variable.
+
+## Storefront integration
+
+Computed expressions now run on render after state and fetch declarations. This prevents stale values caused by an empty dependency array. Profile expensive derivations on large catalogs. [Example and test instructions](../bench/storefront/README.md).

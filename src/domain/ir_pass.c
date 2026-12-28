@@ -31,7 +31,44 @@ static IrProgram *pass_strip_debug(IrProgram *ir) {
   return ir;
 }
 
+/* Drop repeated identical presentation flags only. Keep ordered values,
+ * component props, events and custom data attributes intact. */
+static unsigned flag_bit(const IrNode *n) {
+  static const char *flags[] = {"bold", "muted", "center", "between", "sticky"};
+  if (!n || n->kind != IR_ATTR || !n->name || !n->value ||
+      strcmp(n->value, "true") || n->n_kids) return 0;
+  for (size_t i = 0; i < sizeof(flags)/sizeof(flags[0]); i++)
+    if (strcmp(n->name, flags[i]) == 0) return 1u << i;
+  return 0;
+}
+
+static void compact_flags(IrNode *n) {
+  if (!n) return;
+  unsigned seen = 0;
+  size_t w = 0;
+  int element = n->kind == IR_ELEMENT && n->name &&
+                islower((unsigned char)n->name[0]);
+  for (size_t i = 0; i < n->n_kids; i++) {
+    IrNode *child = n->kids[i];
+    unsigned bit = element ? flag_bit(child) : 0;
+    if (seen & bit) {
+      ir_free_node(child);
+      continue;
+    }
+    seen |= bit;
+    n->kids[w++] = child;
+    compact_flags(child);
+  }
+  n->n_kids = w;
+}
+
+static IrProgram *pass_compact_flags(IrProgram *ir) {
+  if (ir) compact_flags(ir->root);
+  return ir;
+}
+
 static const IrPassDesc k_passes[] = {
+    {"compact-flags", pass_compact_flags, "Coalesce duplicate presentation flags"},
     {"strip-debug", pass_strip_debug,
      "Remove IR_ATTR named debug or data-debug*"},
     {NULL, NULL, NULL},

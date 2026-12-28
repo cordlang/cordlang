@@ -2,10 +2,9 @@
 <!-- cordlang: source=src/components/ListDemo.cord -->
 <script setup>
 import { ref } from 'vue';
-const props = defineProps({
+const { title } = defineProps({
   title: { default: 'Items' },
 });
-const title = props.title;
 const showHint = ref(1);
 function setShowHint(v) { showHint.value = typeof v === 'function' ? v(showHint.value) : v; }
 </script>

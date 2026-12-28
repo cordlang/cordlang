@@ -1,0 +1,19 @@
+def Coffee
+  props bean,bag,update,variant
+  computed count=bag.split(bean.code).length-1
+  computed full=variant==="full"
+  article class=coffee
+    div class=art aria-hidden=true
+      div class=pouch
+        b "loma."
+        span=bean.name
+    small=bean.region
+    h3=bean.name
+    if full
+      p=bean.notes
+    div class=buy
+      strong "$#{bean.price}"
+      if count
+        btn "Añadir (#{count})" variant=primary @click=update(bag.concat(bean.code))
+      else
+        btn "Añadir" variant=outline @click=update(bag.concat(bean.code))

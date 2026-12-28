@@ -4,6 +4,8 @@
 
 **A compact UI language for AI agents.** Write a component once in `.cord`, check it locally and preview it without Node.js. The same source can generate a React, Svelte 5 or Vue 3 project. Compilation runs locally in C and never calls a language model.
 
+[Try the Loma storefront](bench/storefront/README.md) · 806 Cord tokens vs 1,353 JSX tokens for the UI with o200k_base. Including shared CSS and product data, the reduction was 18.6%.
+
 ## One counter, four ways to run it
 
 In this example, the agent writes **116 tokens** of Cordlang. The hand-written JSX takes **197** with the same tokenizer (`o200k_base`).

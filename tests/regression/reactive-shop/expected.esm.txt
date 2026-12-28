@@ -1,0 +1,29 @@
+/* cordlang: source=input.cord */
+import { h, frag, txt, keyed, component, ErrorBoundary, Portal, Suspense } from '/@cord/runtime.js';
+
+export const theme = null;
+
+export const Badge = component('Badge', function (props, $) {
+  const { variant, amount, update } = props;
+  const doubled = (amount * 2);
+  return h('button', { class: 'btn', onClick: (e) => { update(amount + 1); } }, [
+    (doubled),
+  ]);
+});
+
+export const Parent = component('Parent', function (props, $) {
+  const [n, setN] = $.state('n', 1);
+  const [q, setQ] = $.state('q', '');
+  const found = (q.trim().includes("a"));
+  return h('div', { class: 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 panel' }, [
+    h('input', { type: 'search', value: q, onInput: (e) => setQ(e.target.value), name: 'q', required: true, 'aria-label': 'Find' }),
+    h(Badge, { variant: 'dark', amount: n, update: setN }),
+    ((found) ? frag([
+      h('button', { class: 'btn', onClick: (e) => { setQ(""); } }, [
+        'Reset',
+      ]),
+    ]) : null),
+  ]);
+});
+
+export default Badge;

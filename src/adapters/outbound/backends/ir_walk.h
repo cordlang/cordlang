@@ -191,6 +191,16 @@ static inline void irw_style_piece(char *piece, size_t psz, const char *k,
 }
 
 /* Append Tailwind-ish classes from style attrs on IR element. */
+static inline void irw_responsive_piece(char *piece, size_t size, const char *key,
+                                        const char *value, int between) {
+  char inner[128];
+  irw_style_piece(inner, sizeof(inner), key + 3, value, between);
+  const char *cls = inner;
+  while (*cls == ' ') cls++;
+  if (*cls) snprintf(piece, size, " %.2s:%s", key, cls);
+  else piece[0] = 0;
+}
+
 static inline void irw_collect_classes(char *out, size_t outsz, const IrNode *el,
                                       const char *base) {
   out[0] = '\0';
@@ -222,14 +232,7 @@ static inline void irw_collect_classes(char *out, size_t outsz, const IrNode *el
       snprintf(piece, sizeof(piece), " type-%s", v);
     } else if (strncmp(k, "sm:", 3) == 0 || strncmp(k, "md:", 3) == 0 ||
                strncmp(k, "lg:", 3) == 0) {
-      char inner[128];
-      irw_style_piece(inner, sizeof(inner), k + 3, v, has_between);
-      if (inner[0]) {
-        /* strip leading space from inner, prefix breakpoint */
-        const char *cls = inner;
-        while (*cls == ' ') cls++;
-        snprintf(piece, sizeof(piece), " %.2s:%s", k, cls);
-      }
+      irw_responsive_piece(piece, sizeof(piece), k, v, has_between);
     } else if (irw_is_style_attr(k)) {
       irw_style_piece(piece, sizeof(piece), k, v, has_between);
     }

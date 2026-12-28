@@ -1,4 +1,13 @@
+#include "adapters/outbound/backends/fetch_policy.h"
 #include "adapters/outbound/backends/esm/esm_ir_internal.h"
+
+static void register_state(EsmCtx *c, const char *name) {
+  esm_ir_scope_add(c, name);
+  char setter[68];
+  snprintf(setter, sizeof(setter), "set%c%s",
+           (char)toupper((unsigned char)name[0]), name + 1);
+  esm_ir_scope_add(c, setter);
+}
 
 void esm_ir_gen_prelude(Sb *sb, IrNode *def, EsmCtx *c) {
   /* props destructuring with defaults */
@@ -49,14 +58,14 @@ void esm_ir_gen_prelude(Sb *sb, IrNode *def, EsmCtx *c) {
                 st->name);
         esm_ir_emit_literal(sb, st->value ? st->value : "null");
         esm_ir_sb_add(sb, ");\n");
-        esm_ir_scope_add(c, st->name);
+        register_state(c, st->name);
       }
     } else if (k->name && esm_ir_is_safe_js_ident(k->name)) {
       esm_ir_sb_addf(sb, "  const [%s, set%c%s] = $.state('%s', ", k->name,
               (char)toupper((unsigned char)k->name[0]), k->name + 1, k->name);
       esm_ir_emit_literal(sb, k->value ? k->value : "null");
       esm_ir_sb_add(sb, ");\n");
-      esm_ir_scope_add(c, k->name);
+      register_state(c, k->name);
     }
   }
 
@@ -86,6 +95,10 @@ void esm_ir_gen_prelude(Sb *sb, IrNode *def, EsmCtx *c) {
     if (k->kind != IR_FETCH || !k->name || !esm_ir_is_safe_js_ident(k->name)) continue;
     esm_ir_sb_addf(sb, "  const %s$res = $.resource('%s', ", k->name, k->name);
     esm_ir_emit_value(sb, k->value, 0, c);
+    if (cord_fetch_policy(k))
+      esm_ir_sb_addf(sb, ", undefined, url => %s(url, %s, %s)",
+          cord_fetch_loader(), ir_attr(k, "cache") ? ir_attr(k, "cache") : "0",
+          ir_attr(k, "retries") ? ir_attr(k, "retries") : "0");
     esm_ir_sb_add(sb, ");\n");
     esm_ir_sb_addf(sb, "  const %s = %s$res.data;\n", k->name, k->name);
     esm_ir_sb_addf(sb, "  const %sLoading = %s$res.loading;\n", k->name, k->name);

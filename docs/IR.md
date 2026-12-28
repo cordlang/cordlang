@@ -149,3 +149,7 @@ Attrs oficiales de superficie: [`schema/attrs.json`](./schema/attrs.json).
 ## Conditional siblings and short text
 
 Use `ir_else_for(parent, index)` for an adjacent else. Walk nested if and for bodies through the child emitter to preserve sibling relationships. The short text spelling `h2=item.name` creates the same IR_INTERP as quoted interpolation.
+
+## Storefront integration
+
+Use --pass compact-flags to coalesce repeated true-valued bold, muted, center, between and sticky flags on lowercase elements. This opt-in pass keeps component props, custom attributes and events. It reduces emitted repetition without changing the authored source. [Example and test instructions](../bench/storefront/README.md).

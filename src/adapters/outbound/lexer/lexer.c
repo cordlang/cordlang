@@ -148,7 +148,7 @@ void lexer_tokenize(Lexer *lexer) {
         lexer_advance_char(lexer);
         lexer_emit_token(lexer, TOKEN_ARROW, NULL, 0);
       } else {
-        lexer_emit_token(lexer, TOKEN_EQUALS, NULL, 0);
+        lexer_emit_token(lexer, TOKEN_EQUALS, lexer->source + lexer->pos, 0);
       }
       continue;
     }

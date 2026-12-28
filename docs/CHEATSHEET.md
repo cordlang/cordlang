@@ -19,7 +19,7 @@ def Name
 |------|-----------|------------|
 | `state x=0` | `useState` + `setX` | `$state` + `setX` |
 | `props a=""` / `props a: string = ""` | props (+ `check` types) | `$props()` |
-| `computed y = x*2` | `useMemo` | `$derived` |
+| `computed y = x*2` | render expression | `$derived` |
 | `effect` / `layoutEffect` | `useEffect` / `useLayoutEffect` | `$effect` / `$effect.pre` |
 | `ref el` | `useRef` | `$state` + `bind:this` |
 | `ctx t = Theme` | `useContext` | `getContext` |

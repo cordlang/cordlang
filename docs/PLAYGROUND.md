@@ -103,3 +103,7 @@ cordlang check examples/counter.cord
 ```
 
 Roadmap: F5 / M11 — [`ROADMAP.md`](./ROADMAP.md).
+
+## Storefront integration
+
+Rebuild with Emscripten 3.1.74 using bash playground/build_wasm.sh. The storefront browser test loads the shipped module, calls cordlang_compile_project for four targets and frees each returned buffer. [Example and test instructions](../bench/storefront/README.md).

@@ -1,15 +1,7 @@
+#include "adapters/outbound/backends/fetch_policy.h"
 #include "adapters/outbound/backends/react/react_ir_internal.h"
 
 void react_ir_gen_component_derived_hooks_ir(StrBuf *sb, IrNode *def, GenCtx *ctx) {
-  for (size_t i = 0; i < def->n_kids; i++) {
-    IrNode *c = def->kids[i];
-    if (c->kind == IR_COMPUTED && c->name) {
-      react_ir_sb_appendf(sb, "  const %s = useMemo(() => (%s), []);\n", c->name,
-                 c->value ? c->value : "null");
-      ctx->use_memo = 1;
-    }
-  }
-
   for (size_t i = 0; i < def->n_kids; i++) {
     IrNode *c = def->kids[i];
     if (!react_ir_ir_hook_is(c, "callback") || !c->value) continue;
@@ -179,7 +171,15 @@ void react_ir_gen_component_derived_hooks_ir(StrBuf *sb, IrNode *def, GenCtx *ct
     {
       const char *safe_url = url_href_is_safe(url) ? url : "/";
       char *esc = js_escape_dq_dup(safe_url);
-      react_ir_sb_appendf(sb, "    fetch(\"%s\")\n", esc ? esc : "/");
+      if (cord_fetch_policy(c)) {
+        react_ir_sb_append(sb, "    const controller = new AbortController();\n");
+        react_ir_sb_appendf(sb, "    %s(\"%s\", %s, %s, controller.signal)\n",
+            cord_fetch_loader(), esc ? esc : "/",
+            ir_attr(c, "cache") ? ir_attr(c, "cache") : "0",
+            ir_attr(c, "retries") ? ir_attr(c, "retries") : "0");
+      } else {
+        react_ir_sb_appendf(sb, "    fetch(\"%s\")\n", esc ? esc : "/");
+      }
       free(esc);
     }
     react_ir_sb_append(sb, "      .then((r) => {\n");
@@ -192,7 +192,10 @@ void react_ir_gen_component_derived_hooks_ir(StrBuf *sb, IrNode *def, GenCtx *ct
                set_err);
     react_ir_sb_appendf(sb, "      .finally(() => { if (!cancelled) %s(false); });\n",
                set_load);
-    react_ir_sb_append(sb, "    return () => { cancelled = true; };\n");
+    if (cord_fetch_policy(c))
+      react_ir_sb_append(sb, "    return () => { cancelled = true; controller.abort(); };\n");
+    else
+      react_ir_sb_append(sb, "    return () => { cancelled = true; };\n");
     react_ir_sb_append(sb, "  }, []);\n");
     ctx->use_state = 1;
     ctx->use_effect = 1;

@@ -1,0 +1,47 @@
+// ===== src/components/Badge.jsx =====
+/* cordlang: source=src/components/Badge.cord */
+
+export default function Badge({ variant, amount, update }) {
+  const doubled = (amount * 2);
+  return (
+    <>
+      <button className="btn" onClick={() => update(amount + 1)}>
+        {doubled}
+      </button>
+    </>
+  );
+}
+
+// ===== src/components/Parent.jsx =====
+/* cordlang: source=src/components/Parent.cord */
+import { useState } from 'react';
+import Badge from './Badge';
+
+export default function Parent({  }) {
+  const [n, setN] = useState(1);
+  const [q, setQ] = useState("");
+  const found = (q.trim().includes("a"));
+  return (
+    <>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 panel">
+        <input value={q} onChange={(e) => setQ(e.target.value)} name="q" aria-label="Find" type="search" required />
+        <Badge variant="dark" amount={n} update={setN} />
+        {!!(found) && (
+          <>
+            <button className="btn" onClick={() => setQ("")}>
+              {'Reset'}
+            </button>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ===== src/App.jsx =====
+/* cordlang: source=src/app.cord */
+import Badge from './components/Badge';
+
+export default function App() {
+  return <Badge />;
+}

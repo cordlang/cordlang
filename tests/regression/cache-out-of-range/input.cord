@@ -1,0 +1,2 @@
+def Bad
+  fetch list="/data.json" retries=4

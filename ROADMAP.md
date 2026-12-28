@@ -120,3 +120,10 @@ Los [destinos nativos](docs/NATIVE.md) siguen en investigación. Para promover c
 ## 6 · Regla de cierre
 
 Cada PR debe indicar qué caso fallaba, qué cambió, qué destinos se probaron y qué límite permanece. Actualizar los dos README cuando cambien los comandos, las cifras o el alcance público. Conservar la evidencia anterior junto al commit que la produjo. Si un experimento no reduce el coste total o deteriora la calidad, publicar el resultado y revisar la prioridad antes de ampliar el lenguaje.
+
+## Entrega de la tienda Loma
+
+- P0 · Reacción a cambios de estado y propiedades, cálculos sobre colecciones, campos obligatorios, validación de negocio y estilos compartidos.
+- P1 · Variantes de componentes, vistas de una a tres columnas, animación con movimiento reducido, pruebas de teclado y carga de JSON público con caché y reintentos.
+- P2 · Paso opcional `compact-flags`, [comparación reproducible](bench/storefront/README.md) y agregación de registros de consumo. Falta medir sesiones independientes de agentes con sus reintentos y costes. Los porcentajes publicados corresponden a archivos fuente.
+- WASM · Compilación del proyecto de tres archivos en Chromium para ESM, React, Svelte y Vue.

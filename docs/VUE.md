@@ -97,3 +97,7 @@ Roadmap: [`docs/ROADMAP.md`](./ROADMAP.md).
 ## Compact text extension
 
 `h2=item.name bold` expands to `h2 "#{item.name}" bold`. Fetch uses refs for data, loading and errors. The watcher registers cancellation through onCleanup and aborts pending requests when disposed.
+
+## Storefront integration
+
+Use Vue 3.5+ for reactive defineProps destructuring. Derived expressions read state and fetch refs in computed callbacks. Quoted handler arguments are HTML-escaped. The scaffold also loads public/site.css. [Example and test instructions](../bench/storefront/README.md).

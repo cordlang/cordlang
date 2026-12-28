@@ -1,0 +1,22 @@
+// ===== src/components/Flags.jsx =====
+/* cordlang: source=src/components/Flags.cord */
+
+export default function Flags({  }) {
+  return (
+    <>
+      <div className="flex flex-col flex items-center justify-center">
+        <p className="text-muted font-bold">
+          {'Hello'}
+        </p>
+      </div>
+    </>
+  );
+}
+
+// ===== src/App.jsx =====
+/* cordlang: source=src/app.cord */
+import Flags from './components/Flags';
+
+export default function App() {
+  return <Flags />;
+}

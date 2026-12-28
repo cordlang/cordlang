@@ -157,6 +157,13 @@ void react_ir_gen_component_fn_ir(StrBuf *sb, IrNode *def, const char *name,
 
   react_ir_gen_component_state_hooks_ir(sb, def, ctx);
   react_ir_gen_component_derived_hooks_ir(sb, def, ctx);
+  /* After state, fetch and implicit binds. Recompute on every render. */
+  for (size_t i = 0; i < def->n_kids; i++) {
+    IrNode *c = def->kids[i];
+    if (c->kind == IR_COMPUTED && c->name)
+      react_ir_sb_appendf(sb, "  const %s = (%s);\n", c->name,
+                          c->value ? c->value : "null");
+  }
 
   react_ir_sb_append(sb, "  return (\n");
   react_ir_sb_append(sb, "    <>\n");

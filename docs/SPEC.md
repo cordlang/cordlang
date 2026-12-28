@@ -119,7 +119,7 @@ attr           = event | attr_kv | attr_flag
 - A file without `def` may act as a single body-only component (entry / page).
 - `props` are inputs; optional `: type` is validated by `cordlang check` (`string` \| `number` \| `boolean` \| `any`).
 - `state x=…` creates reactive local state; codegen exposes `setX`-style updaters.
-- `computed y = expr` is derived state (React `useMemo` / Svelte `$derived`).
+- `computed y = expr` is derived state (React render-time expression / Svelte `$derived` / Vue `computed`).
 
 ### 4.2 Control flow
 
@@ -149,6 +149,13 @@ Backends must emit from IR (`generate_from_ir`), not re-parse Cord.
 Details: [`IR.md`](./IR.md), [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ---
+
+### Additive web extensions
+
+- Single-line `computed` keeps parentheses, double-quoted strings and callback punctuation. Use pure expressions and declare dependencies before use. The parser checks parentheses but leaves full JavaScript validation to the target build. Use simple, distinct identifiers. Vue 3.5 handles reactive destructured props. For derived expressions declare state explicitly before binding inputs.
+- For public JSON only, `fetch products="/beans.json" cache=120 retries=2` enables a tab-local cache in seconds (0–86400) and bounded retries (0–3). Values are unsigned decimal integers. Both default to zero. A TTL is checked on the next load. No polling. Network failures and HTTP 5xx retry after 150, 300 and 600 ms as applicable. A response marked private or no-store is never added. Avoid cached URLs for account-specific data. Session storage is keyed by absolute URL.
+- A component invocation such as `Coffee variant=full` passes a literal variant prop. A DOM button still maps variants to CSS. Use `class=coffee` for reusable styles in `public/site.css`. Breakpoint attributes include `md:cols=2 lg:cols=3`. Use CSS media queries for reduced motion and focus-visible rules for keyboard navigation.
+- These extensions target native ESM, React, Vue and Svelte. See the [tested storefront](../bench/storefront/README.md).
 
 ## 5. Out of scope (this version)
 

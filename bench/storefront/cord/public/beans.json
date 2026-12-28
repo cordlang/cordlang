@@ -1,0 +1,8 @@
+[
+  {"code":"a","name":"Bruma","region":"Huila","notes":"Durazno y miel","price":42000},
+  {"code":"b","name":"Ocaso","region":"Nariño","notes":"Cacao y ciruela","price":39000},
+  {"code":"c","name":"Río","region":"Cauca","notes":"Mandarina y jazmín","price":45000},
+  {"code":"d","name":"Bosque","region":"Tolima","notes":"Avellana y cacao","price":36000},
+  {"code":"e","name":"Alba","region":"Quindío","notes":"Manzana y caramelo","price":48000},
+  {"code":"f","name":"Cumbre","region":"Antioquia","notes":"Mora y panela","price":41000}
+]
