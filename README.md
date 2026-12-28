@@ -81,6 +81,8 @@ bash tests/run_counter_browser.sh
 
 </details>
 
+For small edits, try `cordlang ai context --mini`. This branch also accepts `h2=item.name bold` for `h2 "#{item.name}" bold`. [Compare the source and test a 100-product catalog](bench/compare/README.md).
+
 ## Run your first project
 
 Check [Releases](https://github.com/cordlang/cordlang/releases) for a build for your platform. If you have the CLI on your PATH, skip the build step. Keep the checkout for the templates.

@@ -149,16 +149,18 @@ void vue_vue_emit_module_state_ir(IrNode *def, StrBuf *script,
     const char *nm = c->name;
     const char *url = c->value ? c->value : "/";
     vue_sb_appendf(script, "const %s = ref(null);\n", nm);
-    vue_sb_appendf(script, "  let %sError = $state(null);\n", nm);
-    vue_sb_appendf(script, "  let %sLoading = $state(true);\n", nm);
-    vue_sb_append(script, "watchEffect(() => {\n");
+    vue_sb_appendf(script, "const %sError = ref(null);\n", nm);
+    vue_sb_appendf(script, "const %sLoading = ref(true);\n", nm);
+    vue_sb_append(script, "watchEffect((onCleanup) => {\n");
     vue_sb_append(script, "    let cancelled = false;\n");
+    vue_sb_append(script, "    const controller = new AbortController();\n");
+    vue_sb_append(script, "    onCleanup(() => { cancelled = true; controller.abort(); });\n");
     vue_sb_appendf(script, "    %sLoading.value = true;\n", nm);
     vue_sb_appendf(script, "    %sError.value = null;\n", nm);
     {
       const char *safe_url = url_href_is_safe(url) ? url : "/";
       char *esc = js_escape_dq_dup(safe_url);
-      vue_sb_appendf(script, "    fetch(\"%s\")\n", esc ? esc : "/");
+      vue_sb_appendf(script, "    fetch(\"%s\", { signal: controller.signal })\n", esc ? esc : "/");
       free(esc);
     }
     vue_sb_append(script, "      .then((r) => {\n");
@@ -173,7 +175,6 @@ void vue_vue_emit_module_state_ir(IrNode *def, StrBuf *script,
     vue_sb_appendf(script,
                "      .finally(() => { if (!cancelled) %sLoading.value = false; });\n",
                nm);
-    vue_sb_append(script, "    return () => { cancelled = true; };\n");
     vue_sb_append(script, "  });\n");
   }
 

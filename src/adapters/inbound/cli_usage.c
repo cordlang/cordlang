@@ -19,7 +19,7 @@ void cli_print_usage(void) {
   printf("  cordlang analyze [path] [--json] Deterministic score / heuristics (no LLM)\n");
   printf("  cordlang ai                    AI workflow help (propose → check)\n");
   printf("  cordlang ai check [path]       Same as: cordlang check [path]\n");
-  printf("  cordlang ai context            Print compact AI contract\n");
+  printf("  cordlang ai context [--mini]   Print full or minimal AI context\n");
   printf("  cordlang ai doctor [path]      check + analyze summary\n");
   printf("  cordlang compile <file.cord>   Compile a single file to stdout\n");
   printf("  cordlang fmt [path]            Format .cord file(s) in place\n");

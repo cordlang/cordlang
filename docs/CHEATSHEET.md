@@ -72,3 +72,7 @@ run | run react|svelte|vue [--check] [--watch] | run html
 check [--json] | analyze [--json] | ai [check|context|doctor] | fmt | symbols | goto Name
 compile file.cord --backend esm|react|svelte|vue|html|--ir
 ```
+
+## Compact text extension
+
+`h2=item.name bold` expands to `h2 "#{item.name}" bold`. Keep quoted interpolation for mixed text such as `p "Total: #{n}"`.

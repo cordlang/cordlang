@@ -212,3 +212,7 @@ Dynamic plugins (`dlopen` / WASM) are **out of scope** for H3.
 | [`LANGUAGE.md`](./LANGUAGE.md) | Design / history |
 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Workflow + regression policy |
 | [`AGENTS.md`](../AGENTS.md) | Agent layout map |
+
+## Compact text
+
+The element parser lowers `tag=path` directly into NODE_INTERPOLATION. Backends consume the existing IR. [Behavioral coverage](../tests/regression/catalog-branches/README.md) exercises nested branches and fetched rows.

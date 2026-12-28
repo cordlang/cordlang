@@ -414,3 +414,7 @@ React component. Prefer RTL queries by role/text over implementation details.
 
 Ver `examples/react_hooks.cord`, `examples/phase_d_hooks.cord`,
 `examples/fetch_form.cord` y `my-app/src/pages/*`.
+
+## Compact text extension
+
+`h2=item.name bold` expands to `h2 "#{item.name}" bold`. Numeric zero in an if condition renders no text. Nested conditions preserve the loop variable.

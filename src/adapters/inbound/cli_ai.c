@@ -10,6 +10,32 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Minimal working example for small edits. Keep the full contract as default. */
+static int ai_print_mini(void) {
+  puts("Edit src/*.cord, never dist/. Indent two spaces. Example:\n"
+       "```cord\n"
+       "def Counter\n"
+       "  props label=\"Count\"\n"
+       "  state n=0\n"
+       "  col gap=8\n"
+       "    h2=label bold\n"
+       "    p \"Total: #{n}\"\n"
+       "    btn \"+\" @click=setN(n+1)\n"
+       "```\n"
+       "tag=path displays a value. Use bind=name for inputs, if/else, "
+       "for x in items key=x.id. Declare props. No JSX. "
+       "Run cordlang check --json, fix errors, test with cordlang run. "
+       "For routing, presets or advanced UI use cordlang ai context.");
+  char names[16][PRESET_NAME_LEN];
+  int count = preset_load_from_project(".", names, 16);
+  if (count > 0) {
+    printf("Presets:");
+    for (int i = 0; i < count; i++) printf(" %s", names[i]);
+    putchar('\n');
+  }
+  return 0;
+}
+
 static int ai_print_context(void) {
   static const char *paths[] = {
       "docs/AI_CONTEXT.md",
@@ -99,7 +125,8 @@ int cli_cmd_ai(int argc, char **argv) {
   if (argc > 0 && strcmp(argv[0], "check") == 0)
     return cli_cmd_check(argc - 1, argv + 1);
   if (argc > 0 && strcmp(argv[0], "context") == 0)
-    return ai_print_context();
+    return argc > 1 && strcmp(argv[1], "--mini") == 0
+               ? ai_print_mini() : ai_print_context();
   if (argc > 0 && strcmp(argv[0], "doctor") == 0)
     return ai_doctor(argc - 1, argv + 1);
 
@@ -113,7 +140,7 @@ int cli_cmd_ai(int argc, char **argv) {
   printf("Skills: skills/write-cord/ · skills/fix-cord-check/\n\n");
   printf("Shortcuts:\n");
   printf("  cordlang ai check [path] [--json]\n");
-  printf("  cordlang ai context\n");
+  printf("  cordlang ai context [--mini]\n");
   printf("  cordlang ai doctor [path]\n");
   return 0;
 }

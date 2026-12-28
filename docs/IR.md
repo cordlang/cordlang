@@ -145,3 +145,7 @@ Attrs oficiales de superficie: [`schema/attrs.json`](./schema/attrs.json).
 ### A3 (paridad)
 - [ ] Checklist React/Svelte en `SVELTE.md` §15 mantenida al día  
 - [ ] Prop types en IR (`IR_ATTR type=…`) ignorados por emit JS (OK)
+
+## Conditional siblings and short text
+
+Use `ir_else_for(parent, index)` for an adjacent else. Walk nested if and for bodies through the child emitter to preserve sibling relationships. The short text spelling `h2=item.name` creates the same IR_INTERP as quoted interpolation.

@@ -190,3 +190,7 @@ btn "Save" variant=primary @click=save
 ```
 
 over multi-line JSX with imports, hooks boilerplate, and className strings — the compiler expands them.
+
+## Compact text extension
+
+`h2=item.name bold` expands to `h2 "#{item.name}" bold`. For simple edits, start with `cordlang ai context --mini`. Use the full context for routing, presets and complex layouts.

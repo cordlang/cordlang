@@ -101,7 +101,9 @@ control_stmt   = "if" expr NL INDENT { stmt } DEDENT [ "else" … ]
 
 element_stmt   = tag [ implicit_child ] { attr } [ NL INDENT { stmt } DEDENT ]
 tag            = ident
-implicit_child = string | ident
+implicit_child = string | ident | "=" text_path
+text_path      = name { "." name }
+name           = /[A-Za-z_][A-Za-z0-9_]*/
 attr           = event | attr_kv | attr_flag
 ```
 
@@ -131,6 +133,8 @@ attr           = event | attr_kv | attr_flag
 - `route / => Target` wires SPA navigation; `layout=` and `lazy` are route options.
 - `layout` + `slot` compose chrome around routed pages.
 - `params id` reads path params in page components.
+
+**Compact text extension (additive, outside the frozen 1.0 subset).** As the first child, `h2=item.name bold` means `h2 "#{item.name}" bold`. The parser builds the same interpolation node. Only a name or dotted path is accepted here. For mixed text and expressions use quoted interpolation. Attributes still follow the text. An `else` belongs to the immediately preceding sibling `if` at the same indentation level.
 
 ### 4.4 Events and binding
 

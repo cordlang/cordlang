@@ -43,7 +43,7 @@ Los tres proyectos Vite 6.4.6 pasaron `--check`. La prueba instala el [contador 
 
 ### PR 2 · Hacer comparables las fuentes
 
-- [ ] Corregir [list_if](bench/compare/cases/list_if/). En el caso actual, JSX y Svelte reciben `items` y `selectItem`. El ejemplo Cord los usa sin declararlos como entradas y `check --json` devolvió `[]`. Determinar si el contrato permite referencias externas antes de cambiar el checker. Montar un padre que suministre dos elementos y muestre el ID seleccionado.
+- [ ] Completar la prueba de selección de [list_if](bench/compare/cases/list_if/). La comparativa ya declara `items` y `selectItem` en Cord, JSX y Svelte. Antes de la corrección, el caso Cord omitía esas entradas y `check --json` devolvía `[]`. Determinar si el contrato permite referencias externas antes de cambiar el checker. Montar un padre que suministre dos elementos y muestre el ID seleccionado.
 - [ ] Añadir referencias Vue escritas a mano. Para cada versión fijar textos, acciones, datos, estilos visibles y dependencias. Mantener por separado los componentes aislados y los proyectos completos.
 - [ ] Ampliar el corpus con inicio de sesión, formulario con error remoto, panel de dos rutas y CRUD con búsqueda. Exigir una prueba de usuario común antes de publicar una comparación.
 - [ ] Publicar CSV con commit, caso, ruta, bytes UTF-8, tokenizador, versión, tokens y resultado. Normalizar CRLF a LF y conservar el salto de línea final. El cálculo por caso es `100 × (1 − tokens_cord / tokens_referencia)`. Conservar resultados negativos.

@@ -93,3 +93,7 @@ See [LIBRARIES.md](./LIBRARIES.md).
 - Promotion history: [VUE_PROMOTION.md](./VUE_PROMOTION.md).
 
 Roadmap: [`docs/ROADMAP.md`](./ROADMAP.md).
+
+## Compact text extension
+
+`h2=item.name bold` expands to `h2 "#{item.name}" bold`. Fetch uses refs for data, loading and errors. The watcher registers cancellation through onCleanup and aborts pending requests when disposed.

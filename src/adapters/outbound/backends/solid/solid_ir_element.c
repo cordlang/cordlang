@@ -197,51 +197,35 @@ void solid_ir_gen_ir_children(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) 
       solid_ir_sb_appendf(sb, "{(%s || []).map((%s, idx) => (\n", list, var);
       solid_ir_sb_indent(sb, depth + 1);
       solid_ir_sb_appendf(sb, "<Fragment key={%s}>\n", key_expr);
-      for (size_t j = 0; j < child->n_kids; j++) {
-        IrNode *ch = child->kids[j];
-        if (ch->kind == IR_ATTR || ch->kind == IR_EVENT) continue;
-        solid_ir_gen_ir_node(sb, ch, depth + 2, ctx);
-      }
+      solid_ir_gen_ir_children(sb, child, depth + 2, ctx);
       solid_ir_sb_indent(sb, depth + 1);
       solid_ir_sb_append(sb, "</Fragment>\n");
       solid_ir_sb_indent(sb, depth);
       solid_ir_sb_append(sb, "))}\n");
     } else if (child->kind == IR_IF) {
       const char *cond = child->value ? child->value : "true";
-      int has_else = 0;
-      size_t else_idx = 0;
-      for (size_t j = i + 1; j < node->n_kids; j++) {
-        if (node->kids[j]->kind == IR_TEXT && node->kids[j]->value &&
-            strcmp(node->kids[j]->value, "__else__") == 0) {
-          has_else = 1;
-          else_idx = j;
-          break;
-        }
-      }
+      IrNode *otherwise = ir_else_for(node, i);
       solid_ir_sb_indent(sb, depth);
-      if (has_else)
+      if (otherwise)
         solid_ir_sb_appendf(sb, "{%s ? (\n", cond);
       else
         solid_ir_sb_appendf(sb, "{%s && (\n", cond);
       solid_ir_sb_indent(sb, depth + 1);
       solid_ir_sb_append(sb, "<>\n");
-      for (size_t j = 0; j < child->n_kids; j++)
-        solid_ir_gen_ir_node(sb, child->kids[j], depth + 2, ctx);
+      solid_ir_gen_ir_children(sb, child, depth + 2, ctx);
       solid_ir_sb_indent(sb, depth + 1);
       solid_ir_sb_append(sb, "</>\n");
-      if (has_else) {
+      if (otherwise) {
         solid_ir_sb_indent(sb, depth);
         solid_ir_sb_append(sb, ") : (\n");
         solid_ir_sb_indent(sb, depth + 1);
         solid_ir_sb_append(sb, "<>\n");
-        IrNode *else_node = node->kids[else_idx];
-        for (size_t j = 0; j < else_node->n_kids; j++)
-          solid_ir_gen_ir_node(sb, else_node->kids[j], depth + 2, ctx);
+        solid_ir_gen_ir_children(sb, otherwise, depth + 2, ctx);
         solid_ir_sb_indent(sb, depth + 1);
         solid_ir_sb_append(sb, "</>\n");
         solid_ir_sb_indent(sb, depth);
         solid_ir_sb_append(sb, ")}\n");
-        i = else_idx;
+        i++;
       } else {
         solid_ir_sb_indent(sb, depth);
         solid_ir_sb_append(sb, ")}\n");

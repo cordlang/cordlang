@@ -261,3 +261,7 @@ Regresiones: `tests/regression/esm-attr-not-identifier/`,
 - Meta Next/SvelteKit (wrappers SPA, no RSC/SSR completo): [NEXT.md](./NEXT.md) · [SVELTEKIT.md](./SVELTEKIT.md)
 - Contrato IA / loop: [AI_CONTEXT.md](./AI_CONTEXT.md) · [AI_WORKFLOW.md](./AI_WORKFLOW.md)
 - Arquitectura del compilador: [ARCHITECTURE.md](./ARCHITECTURE.md)
+
+## Compact text extension
+
+`h2=item.name bold` expands to `h2 "#{item.name}" bold`. Rebuild the CLI or WASM module before using the extension. Previously compiled playground bundles may only accept quoted interpolation.

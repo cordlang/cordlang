@@ -1,0 +1,94 @@
+<!-- ===== src/components/Catalog.svelte ===== -->
+<!-- cordlang: source=src/components/Catalog.cord -->
+<script>
+  let open = $state(true);
+  let notice = $state(0);
+  let chosen = $state('');
+  let products = $state(null);
+  let productsError = $state(null);
+  let productsLoading = $state(true);
+  $effect(() => {
+    let cancelled = false;
+    productsLoading = true;
+    productsError = null;
+    fetch("/api/products.json")
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
+      .then((data) => { if (!cancelled) products = data; })
+      .catch((err) => { if (!cancelled) productsError = err; })
+      .finally(() => { if (!cancelled) productsLoading = false; });
+    return () => { cancelled = true; };
+  });
+  function setOpen(v) { open = typeof v === 'function' ? v(open) : v; }
+  function setNotice(v) { notice = typeof v === 'function' ? v(notice) : v; }
+  function setChosen(v) { chosen = typeof v === 'function' ? v(chosen) : v; }
+</script>
+
+<div class="flex flex-col gap-16 p-24">
+  <h1 class="font-bold">
+    Catalog
+  </h1>
+  <button class="btn" onclick={() => setOpen(!open)}>
+    Toggle
+  </button>
+  {#if notice}
+    <p>
+      Offer
+    </p>
+  {/if}
+  {#if open}
+    {#if productsLoading}
+      <p>
+        Loading
+      </p>
+    {/if}
+    {#if productsError}
+      <p>
+        Try again
+      </p>
+    {/if}
+    {#if products}
+      {#each products || [] as item (item.id)}
+        {#if item.active}
+          <div class="card p-16">
+            <h2 class="font-bold">
+              {item.name}
+            </h2>
+            <p>
+              {item.description}
+            </p>
+            <span class="text-muted">
+              {item.price}
+            </span>
+            <button class="btn" onclick={() => setChosen(item.name)}>
+              Choose
+            </button>
+          </div>
+        {:else}
+          <p>
+            Unavailable
+          </p>
+        {/if}
+      {/each}
+    {/if}
+  {:else}
+    <p>
+      Closed
+    </p>
+  {/if}
+  {#if chosen}
+    <h3>
+      {chosen}
+    </h3>
+  {/if}
+</div>
+
+<!-- ===== src/App.svelte ===== -->
+<!-- cordlang: source=src/app.cord -->
+<script>
+  import Catalog from './components/Catalog.svelte';
+</script>
+
+<Catalog />

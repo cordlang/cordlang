@@ -1,6 +1,6 @@
 def ListDemo
   state showHint=1
-  props title="Items"
+  props title="Items",items,selectItem
 
   col gap=16 p=24
     h1 "#{title}" size=2xl bold

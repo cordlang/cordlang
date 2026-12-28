@@ -50,3 +50,15 @@ Node *ir_project_origin(const IrProgram *p) {
   return NULL;
 }
 
+
+IrNode *ir_else_for(const IrNode *parent, size_t index) {
+  if (!parent || index >= parent->n_kids || index + 1 >= parent->n_kids)
+    return NULL;
+  const IrNode *branch = parent->kids[index];
+  if (!branch || branch->kind != IR_IF) return NULL;
+  IrNode *next = parent->kids[index + 1];
+  if (next && next->kind == IR_TEXT && next->value &&
+      strcmp(next->value, "__else__") == 0)
+    return next;
+  return NULL;
+}

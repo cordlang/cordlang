@@ -86,6 +86,9 @@ IrNode *ir_find_hook(const IrNode *n, const char *hook_kind);
 /* ATTR value for name under node, or NULL. */
 const char *ir_attr(const IrNode *n, const char *attr_name);
 
+/* Else belongs only to the immediately preceding conditional. */
+IrNode *ir_else_for(const IrNode *parent, size_t index);
+
 /* Count direct kids of kind. */
 size_t ir_count_kind(const IrNode *n, IrKind kind);
 
