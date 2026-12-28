@@ -208,3 +208,22 @@ Experimental or backend-specific attrs (e.g. Svelte `transition=`, `use=`) may a
 ---
 
 *Last updated: Horizonte A gate — SPEC v1.0.*
+
+## Experimental UI directives
+
+Use these as standalone statements within a component body. The compiler lowers them to existing nodes before IR construction. The four official emitters share the translation.
+
+```cord
+def Profile
+  state email="",invalid=0,saved=0
+  form
+    @field email "Email" email required
+    @alert invalid "Check your email"
+    @status saved "Saved"
+```
+
+- `@field NAME "LABEL" [email] [required]` produces a wrapping label and an input bound to NAME. The default type is text. Use an existing writable state variable.
+- `@alert CONDITION "MESSAGE"` and `@status CONDITION "MESSAGE"` produce a conditional paragraph with the corresponding ARIA role.
+- Names must be simple identifiers. The compiler validates spelling and option order. It does not yet prove that every identifier is declared or writable. Directives do not take a nested block. Use explicit labels and inputs for custom attributes.
+
+Use `cordlang ai context --forms` for a short reminder and `cordlang ai inspect NAME [project]` to show declaration lines without their values. The single-file optimizer accepts `node bench/compare/compact.cjs file.cord --expand-ui` for canonical directive expansion. Both modes verify the generated output on all four targets before printing a candidate.

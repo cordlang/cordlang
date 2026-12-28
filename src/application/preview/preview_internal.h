@@ -25,6 +25,8 @@
 
 typedef struct {
   char key[512];
+  char *source;
+  size_t source_len;
   long long mtime;
   long long size;
   unsigned long long bust;

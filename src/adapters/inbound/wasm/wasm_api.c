@@ -17,6 +17,8 @@
 #define CORD_WASM_EXPORT
 #endif
 
+CORD_WASM_EXPORT void cordlang_session(int enable) { compiler_session_enable(enable); }
+CORD_WASM_EXPORT unsigned cordlang_session_hits(void) { return compiler_session_hits(); }
 CORD_WASM_EXPORT const char *cordlang_version(void) { return CORDLANG_VERSION; }
 CORD_WASM_EXPORT void cordlang_free(char *p) { free(p); }
 CORD_WASM_EXPORT char *cordlang_compile(const char *source, const char *backend) {

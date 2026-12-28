@@ -12,6 +12,9 @@ typedef struct {
   int error_col;  /* 1-based when ok==0 and known; else 0 */
 } CompileResult;
 
+/* Start/reset with 1, release all snapshots with 0. Disabled by default. */
+void compiler_session_enable(int enable);
+unsigned compiler_session_hits(void);
 CompileResult compiler_parse_source(const char *source, size_t source_len);
 CompileResult compiler_parse_file(const char *path);
 /*

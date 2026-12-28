@@ -67,6 +67,7 @@
 
  void cache_clear(PreviewCtx *ctx) {
   for (int i = 0; i < ctx->n_cache; i++) {
+    free(ctx->cache[i].source);
     free(ctx->cache[i].body);
     ctx->cache[i].body = NULL;
   }
@@ -87,6 +88,7 @@
   if (!e) {
     if (ctx->n_cache >= PREVIEW_CACHE_MAX) {
       /* Drop oldest slot. */
+      free(ctx->cache[0].source);
       free(ctx->cache[0].body);
       memmove(ctx->cache, ctx->cache + 1,
               sizeof(PreviewCacheEntry) * (PREVIEW_CACHE_MAX - 1));
@@ -96,6 +98,8 @@
     memset(e, 0, sizeof(*e));
     snprintf(e->key, sizeof(e->key), "%s", key);
   } else {
+    free(e->source);
+    e->source = NULL;
     free(e->body);
   }
   e->mtime = mtime;

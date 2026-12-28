@@ -4,11 +4,8 @@
 #include "application/ports/fs_port.h"
 #include "domain/ast/ast.h"
 #include <stddef.h>
-#define MAX_VISITED 128
-typedef struct { char *paths[MAX_VISITED]; int count; } VisitedSet;
-int visited_has(VisitedSet *v, const char *path);
-void visited_add(VisitedSet *v, const char *path);
-void visited_free(VisitedSet *v);
+#include "domain/collections/string_set.h"
+typedef CordStringSet VisitedSet;
 char *module_export_name(const char *mod_path, const char *alias);
 int path_is_module_ref(const char *s);
 char *path_make_abs(const char *path);

@@ -1,4 +1,5 @@
 #include "application/compiler/check_internal.h"
+#include <limits.h>
 
 void load_presets_for_entry(const char *entry_path, CheckCtx *ctx) {
   if (!entry_path || !ctx) return;
@@ -34,39 +35,19 @@ int is_pascal_case(const char *s) {
 }
 
 int name_set_has(const NameSet *s, const char *name) {
-  if (!s || !name) return 0;
-  for (int i = 0; i < s->count; i++) {
-    if (strcmp(s->names[i], name) == 0) return 1;
-  }
-  return 0;
+  return cord_contains(s, name);
 }
 
 int name_set_add(NameSet *s, const char *name, int line, int col) {
-  if (!s || !name || !*name) return 0;
-  if (s->count >= MAX_NAMES) return 0;
-  if (name_set_has(s, name)) return 0;
-  strncpy(s->names[s->count], name, NAME_LEN - 1);
-  s->names[s->count][NAME_LEN - 1] = '\0';
-  s->lines[s->count] = line;
-  s->cols[s->count] = col;
-  s->count++;
-  return 1;
+  return s && name && *name && cord_insert(s, name) == 1;
 }
 
 int ctx_has_context(const CheckCtx *c, const char *name) {
-  if (!c || !name) return 0;
-  for (int i = 0; i < c->n_contexts; i++) {
-    if (strcmp(c->contexts[i], name) == 0) return 1;
-  }
-  return 0;
+  return c && cord_contains(&c->contexts, name);
 }
 
 void ctx_add_context(CheckCtx *c, const char *name) {
-  if (!c || !name || !*name || c->n_contexts >= MAX_CONTEXTS) return;
-  if (ctx_has_context(c, name)) return;
-  strncpy(c->contexts[c->n_contexts], name, NAME_LEN - 1);
-  c->contexts[c->n_contexts][NAME_LEN - 1] = '\0';
-  c->n_contexts++;
+  if (c && name && *name) cord_insert(&c->contexts, name);
 }
 
 int extract_route_params(const char *path, char names[][NAME_LEN],
@@ -130,18 +111,21 @@ void collect_contexts_and_routes(Node *n, CheckCtx *ctx) {
   if (n->type == NODE_CONTEXT_DECL && n->value && n->value[0])
     ctx_add_context(ctx, n->value);
 
-  if (n->type == NODE_ROUTE && ctx->n_routes < MAX_ROUTES) {
+  if (n->type == NODE_ROUTE) {
+    if (ctx->n_routes == ctx->capacity) {
+      size_t cap = ctx->capacity ? (size_t)ctx->capacity * 2 : 16;
+      RouteInfo *next = cap <= INT_MAX && cap <= SIZE_MAX / sizeof(*next)
+          ? realloc(ctx->routes, cap * sizeof(*next)) : NULL;
+      if (!next) {
+        ctx->failed = 1;
+        return;
+      }
+      ctx->routes = next;
+      ctx->capacity = (int)cap;
+    }
     RouteInfo *r = &ctx->routes[ctx->n_routes];
-    r->path[0] = '\0';
-    r->target[0] = '\0';
-    if (n->value) {
-      strncpy(r->path, n->value, sizeof(r->path) - 1);
-      r->path[sizeof(r->path) - 1] = '\0';
-    }
-    if (n->value2) {
-      strncpy(r->target, n->value2, sizeof(r->target) - 1);
-      r->target[sizeof(r->target) - 1] = '\0';
-    }
+    r->path = n->value ? n->value : "";
+    r->target = n->value2 ? n->value2 : "";
     r->line = n->line;
     r->col = n->col;
     ctx->n_routes++;

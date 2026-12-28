@@ -1,5 +1,8 @@
 # Cordlang · Plan de ingeniería
 
+[Plan de economía de tokens y avance de C01–C24](docs/TOKEN_ECONOMY.md)
+
+
 [English README](README.md) · [README en español](README.es.md) · [Historial y horizontes del proyecto](docs/ROADMAP.md) · [Contrato de producto](docs/AI_CONTEXT.md)
 
 **Objetivo** — Reducir los tokens que necesita un agente para entregar una interfaz que funciona. La unidad de éxito es una tarea que supera la validación y las pruebas de usuario. Una reducción de tokens pierde valor si obliga a repetir la tarea.

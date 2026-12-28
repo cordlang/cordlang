@@ -55,8 +55,16 @@
 
   PreviewCacheEntry *hit = cache_find(ctx, path);
   if (hit && hit->mtime == mtime && hit->size == size && hit->bust == ctx->bust) {
-    free(abs);
-    return respond_cached_copy(out, hit);
+    /* Coarse mtimes cannot distinguish two same-size edits. */
+    size_t len = 0;
+    char *bytes = fs_read_file(abs, &len);
+    int equal = bytes && hit->source && hit->source_len == len &&
+                !memcmp(bytes, hit->source, len);
+    free(bytes);
+    if (equal) {
+      free(abs);
+      return respond_cached_copy(out, hit);
+    }
   }
 
   CompileResult r = compiler_parse_file(abs);
@@ -141,6 +149,8 @@
 
     char *js = esm_generate_module(ir, &mod);
     ir_free(ir);
+    char *snapshot = r.ast->source;
+    r.ast->source = NULL;
     compiler_result_free(&r);
 
     if (mod.truncated)
@@ -150,14 +160,20 @@
               rel);
 
     free(abs);
-    if (!js) return -1;
+    if (!js) {
+      free(snapshot);
+      return -1;
+    }
 
-    size_t len = strlen(js);
     cache_put(ctx, path, mtime, size, "text/javascript; charset=utf-8",
-              strdup(js), len);
-    free(js);
+              js, strlen(js));
     hit = cache_find(ctx, path);
-    if (hit) return respond_cached_copy(out, hit);
+    if (hit) {
+      hit->source = snapshot;
+      hit->source_len = snapshot ? strlen(snapshot) : 0;
+      return respond_cached_copy(out, hit);
+    }
+    free(snapshot);
     return -1;
   }
 }

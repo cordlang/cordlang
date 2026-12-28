@@ -8,26 +8,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_NAMES 256
+#include <limits.h>
+#include <stdint.h>
 #define NAME_LEN 96
 
-typedef struct {
-  char names[MAX_NAMES][NAME_LEN];
-  int count;
-  int used[MAX_NAMES];
-  int lines[MAX_NAMES];
-  int cols[MAX_NAMES];
-  int is_layout[MAX_NAMES];
-} CompSet;
-
-typedef struct {
-  int n_link_bad;
-  int n_layout_bad;
-  int n_h1;
-  int n_fetch_ui;
-  int n_form_pending;
-  int n_no_purpose;
-} AnalyzeCounts;
+#include "application/compiler/analyze_internal.h"
 
 static int is_pascal(const char *s) {
   return s && s[0] && isupper((unsigned char)s[0]);
@@ -36,31 +21,37 @@ static int is_pascal(const char *s) {
 static int comp_index(CompSet *s, const char *name) {
   if (!s || !name) return -1;
   for (int i = 0; i < s->count; i++) {
-    if (strcmp(s->names[i], name) == 0) return i;
+    if (strcmp(s->items[i].name, name) == 0) return i;
   }
   return -1;
 }
 
 static void comp_add(CompSet *s, const char *name, int line, int col,
                      int layout) {
-  if (!s || !name || !*name || s->count >= MAX_NAMES) return;
+  if (!s || !name || !*name) return;
   int idx = comp_index(s, name);
   if (idx >= 0) {
-    if (layout) s->is_layout[idx] = 1;
+    if (layout) s->items[idx].is_layout = 1;
     return;
   }
-  strncpy(s->names[s->count], name, NAME_LEN - 1);
-  s->names[s->count][NAME_LEN - 1] = '\0';
-  s->lines[s->count] = line;
-  s->cols[s->count] = col;
-  s->used[s->count] = 0;
-  s->is_layout[s->count] = layout;
+  if (s->count == s->capacity) {
+    size_t cap = s->capacity ? (size_t)s->capacity * 2 : 16;
+    Component *items = cap <= INT_MAX && cap <= SIZE_MAX / sizeof(Component)
+        ? realloc(s->items, cap * sizeof(Component)) : NULL;
+    if (!items) {
+      s->failed = 1;
+      return;
+    }
+    s->items = items;
+    s->capacity = (int)cap;
+  }
+  s->items[s->count] = (Component){name, line, col, 0, layout};
   s->count++;
 }
 
 static void comp_mark(CompSet *s, const char *name) {
   int idx = comp_index(s, name);
-  if (idx >= 0) s->used[idx] = 1;
+  if (idx >= 0) s->items[idx].used = 1;
 }
 
 static int elem_has_attr(Node *el, const char *key) {
@@ -187,7 +178,7 @@ static void walk(Node *n, CompSet *comps, DiagList *out, const char *file,
 
   if (n->type == NODE_COMPONENT_DEF && n->value) {
     int idx = comp_index(comps, n->value);
-    if (idx >= 0 && comps->is_layout[idx] && !subtree_has_slot(n)) {
+    if (idx >= 0 && comps->items[idx].is_layout && !subtree_has_slot(n)) {
       diag_emit(out, DIAG_WARN, file, n->line, n->col,
                 "layout-like component '%s' has no slot", n->value);
       c->n_layout_bad++;
@@ -201,7 +192,7 @@ static void walk(Node *n, CompSet *comps, DiagList *out, const char *file,
       if (ch && ch->type == NODE_ATTR && ch->value &&
           strcmp(ch->value, "layout") == 0 && ch->value2) {
         int idx = comp_index(comps, ch->value2);
-        if (idx >= 0) comps->is_layout[idx] = 1;
+        if (idx >= 0) comps->items[idx].is_layout = 1;
         comp_mark(comps, ch->value2);
       }
     }
@@ -237,13 +228,19 @@ int analyze_service_run_opts(const char *entry_path, DiagList *out, int quiet,
   int n_unused = 0;
 
   collect(result.ast->root, &comps);
+  if (comps.failed) {
+    diag_emit(out, DIAG_ERROR, entry_path, 0, 0, "out of memory indexing components");
+    free(comps.items);
+    compiler_result_free(&result);
+    return 1;
+  }
   walk(result.ast->root, &comps, out, entry_path, result.ast->root, &counts);
 
   for (int i = 0; i < comps.count; i++) {
-    if (!comps.used[i] && !comps.is_layout[i]) {
-      if (strcmp(comps.names[i], "App") == 0) continue;
-      diag_emit(out, DIAG_INFO, entry_path, comps.lines[i], comps.cols[i],
-                "component '%s' is never referenced", comps.names[i]);
+    if (!comps.items[i].used && !comps.items[i].is_layout) {
+      if (strcmp(comps.items[i].name, "App") == 0) continue;
+      diag_emit(out, DIAG_INFO, entry_path, comps.items[i].line, comps.items[i].col,
+                "component '%s' is never referenced", comps.items[i].name);
       n_unused++;
     }
   }
@@ -284,6 +281,7 @@ int analyze_service_run_opts(const char *entry_path, DiagList *out, int quiet,
            diag_count_level(out, DIAG_WARN), diag_count_level(out, DIAG_INFO));
   }
 
+  free(comps.items);
   compiler_result_free(&result);
   return 0;
 }

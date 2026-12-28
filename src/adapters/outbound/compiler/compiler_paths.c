@@ -6,24 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-int visited_has(VisitedSet *v, const char *path) {
-  for (int i = 0; i < v->count; i++) {
-    if (strcmp(v->paths[i], path) == 0) return 1;
-  }
-  return 0;
-}
-
-void visited_add(VisitedSet *v, const char *path) {
-  if (v->count >= MAX_VISITED) return;
-  if (visited_has(v, path)) return;
-  v->paths[v->count++] = strdup(path);
-}
-
-void visited_free(VisitedSet *v) {
-  for (int i = 0; i < v->count; i++) free(v->paths[i]);
-  v->count = 0;
-}
-
 char *module_export_name(const char *mod_path, const char *alias) {
   if (alias && *alias) return strdup(alias);
   char *base = fs_basename(mod_path);

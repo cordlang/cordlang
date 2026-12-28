@@ -185,11 +185,12 @@ int load_module_into(Node *dst_root, const char *from_file,
     return -1;
   }
 
-  if (visited_has(visited, resolved)) {
+  int added = cord_insert(visited, resolved);
+  if (added <= 0) {
     free(resolved);
-    return 0; /* already loaded */
+    if (added < 0) snprintf(errbuf, errlen, "out of memory indexing modules");
+    return added;
   }
-  visited_add(visited, resolved);
 
   CompileResult sub = compiler_parse_file(resolved);
   if (!sub.ok || !sub.ast) {

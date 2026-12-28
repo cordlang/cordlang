@@ -63,12 +63,37 @@ def wasm(browser):
         results = page.evaluate("""async files => {
           const mod = await (await import('/cordlang.js')).default();
           const compile = mod.cwrap('cordlang_compile_project','number',['string','string','string']);
-          return ['react','vue','svelte','esm'].map(target => {
+          const targets = ['react','vue','svelte','esm'];
+          const render = target => {
             const ptr = compile('/src/app.cord', JSON.stringify(files), target);
-            try {
-              const r = JSON.parse(mod.UTF8ToString(ptr));
-              return [target, r.ok, r.code?.length, r.diagnostics];
-            } finally { mod._cordlang_free(ptr); }
+            try { return mod.UTF8ToString(ptr); }
+            finally { mod._cordlang_free(ptr); }
+          };
+          const cold = targets.map(render);
+          const key = '/src/components/Coffee.cord';
+          const original = files[key];
+          const variants = [original, original.replace('loma.', 'LOMA.'), original+'  @field 1\\n'];
+          const reference = variants.map(source => {
+            files[key] = source;
+            return targets.map(render);
+          });
+          if (reference[1].some((v,i)=>v===cold[i]) ||
+              reference[2].some(v=>JSON.parse(v).ok)) throw Error('Invalid edit fixture');
+          mod._cordlang_session(1);
+          let seed = 42;
+          for (let i=0; i<500; ++i) {
+            seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+            const n = seed%3, target = i%4;
+            files[key] = variants[n];
+            if (render(targets[target]) !== reference[n][target])
+              throw Error('Stale WASM response at edit '+i);
+          }
+          if (mod._cordlang_session_hits() < 500) throw Error('Cache never warmed');
+          mod._cordlang_session(0);
+          if (mod._cordlang_session_hits()) throw Error('Session reset failed');
+          return cold.map((raw,i) => {
+            const r = JSON.parse(raw);
+            return [targets[i], r.ok, r.code?.length, r.diagnostics];
           });
         }""", files)
         print('WASM', results)

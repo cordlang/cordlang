@@ -12,29 +12,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_NAMES 256
-#define MAX_ROUTES 128
-#define MAX_CONTEXTS 64
+#include "domain/collections/string_set.h"
 #define NAME_LEN 96
+typedef CordStringSet NameSet;
 
 typedef struct {
-  char names[MAX_NAMES][NAME_LEN];
-  int count;
-  int lines[MAX_NAMES];
-  int cols[MAX_NAMES];
-} NameSet;
-
-typedef struct {
-  char path[256];
-  char target[NAME_LEN];
+  const char *path, *target; /* borrowed from the checked AST */
   int line, col;
 } RouteInfo;
 
 typedef struct {
-  RouteInfo routes[MAX_ROUTES];
-  int n_routes;
-  char contexts[MAX_CONTEXTS][NAME_LEN];
-  int n_contexts;
+  RouteInfo *routes;
+  int n_routes, capacity, failed;
+  NameSet contexts;
   char presets[16][PRESET_NAME_LEN];
   int n_presets;
 } CheckCtx;

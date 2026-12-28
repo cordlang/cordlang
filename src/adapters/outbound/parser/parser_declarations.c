@@ -102,6 +102,11 @@ Node *parser_parse_def(Parser *p) {
       continue;
     }
 
+    if (parser_peek(p).type == TOKEN_AT) {
+      Node *directive = parser_parse_stmt(p);
+      if (directive) node_add_child(def, directive);
+      continue;
+    }
     if (parser_peek(p).type != TOKEN_IDENTIFIER) {
       parser_advance(p);
       continue;

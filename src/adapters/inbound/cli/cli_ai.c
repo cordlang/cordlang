@@ -1,3 +1,4 @@
+#include "application/ports/compiler_port.h"
 #include "adapters/inbound/cli/cli_internal.h"
 #include "adapters/outbound/backends/presets/preset_registry.h"
 #include "application/compiler/analyze_service.h"
@@ -121,7 +122,69 @@ static int ai_doctor(int argc, char **argv) {
   free(entry);
   return check_rc != 0 ? 1 : 0;
 }
+static void ai_summary(const Node *def, const char *entry) {
+  const char *path = entry;
+  for (size_t i = 0; i < def->children_len; i++) {
+    Node *n = def->children[i];
+    if (n && n->type == NODE_ATTR && n->value && !strcmp(n->value, "__file__") && n->value2)
+      path = n->value2;
+  }
+  printf("%s %s:%d\n", def->value, path, def->line);
+  for (size_t i = 0; i < def->children_len; i++) {
+    Node *n = def->children[i];
+    if (!n) continue;
+    const char *kind = n->type == NODE_STATE_DECL ? "state" :
+                       n->type == NODE_PROPS_DECL ? "props" :
+                       n->type == NODE_COMPUTED_DECL ? "computed" :
+                       n->type == NODE_FETCH_DECL ? "fetch" : NULL;
+    if (!kind) continue;
+    printf("%d %s", n->line, kind);
+    if (n->value) printf(" %s", n->value);
+    if (n->type == NODE_PROPS_DECL || n->type == NODE_STATE_DECL) {
+      for (size_t j = 0; j < n->children_len; j++) {
+        Node *child = n->children[j];
+        if (child && child->value) printf(" %s", child->value);
+      }
+    }
+    putchar('\n');
+  }
+}
+
+static int ai_inspect(int argc, char **argv) {
+  if (argc < 2 || argc > 3) {
+    fprintf(stderr, "Usage: cordlang ai inspect NAME [project]\n");
+    return 1;
+  }
+  char *entry = cli_resolve_check_entry(argc == 3 ? argv[2] : ".");
+  if (!entry) return 1;
+  CompileResult result = compiler_parse_project(entry);
+  int found = 0;
+  if (result.ok && result.ast && result.ast->root) {
+    Node *root = result.ast->root;
+    for (size_t i = 0; i < root->children_len; i++) {
+      Node *n = root->children[i];
+      if (n && n->type == NODE_COMPONENT_DEF && n->value && !strcmp(n->value, argv[1])) {
+        ai_summary(n, entry);
+        found++;
+      }
+    }
+    if (found != 1) fprintf(stderr, "Expected one definition of %s, found %d\n", argv[1], found);
+  } else {
+    fprintf(stderr, "%s\n", result.error ? result.error : "Cannot parse project");
+  }
+  compiler_result_free(&result);
+  free(entry);
+  return found != 1;
+}
+
 int cli_cmd_ai(int argc, char **argv) {
+  if (argc > 0 && !strcmp(argv[0], "inspect")) return ai_inspect(argc, argv);
+  if (argc > 1 && !strcmp(argv[0], "context") && !strcmp(argv[1], "--forms")) {
+    puts("In a form use @field email \"Email\" email required. Declare state email=\"\" first. "
+         "Omit email for text. Omit required for optional. "
+         "@alert invalid \"Check email\" and @status done \"Saved\" use a named condition.");
+    return 0;
+  }
   if (argc > 0 && strcmp(argv[0], "check") == 0)
     return cli_cmd_check(argc - 1, argv + 1);
   if (argc > 0 && strcmp(argv[0], "context") == 0)
@@ -140,7 +203,7 @@ int cli_cmd_ai(int argc, char **argv) {
   printf("Skills: skills/write-cord/ · skills/fix-cord-check/\n\n");
   printf("Shortcuts:\n");
   printf("  cordlang ai check [path] [--json]\n");
-  printf("  cordlang ai context [--mini]\n");
+  printf("  cordlang ai inspect NAME [project]\n  cordlang ai context [--mini|--forms]\n");
   printf("  cordlang ai doctor [path]\n");
   return 0;
 }

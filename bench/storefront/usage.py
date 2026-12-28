@@ -1,6 +1,8 @@
 """Compare paired agent runs from metered turn.completed JSONL events."""
 import argparse
 import json
+import math
+import statistics
 from pathlib import Path
 
 
@@ -31,8 +33,10 @@ def compare(manifest):
         raise ValueError('At least one pair is required')
     result = {}
     seen = set()
+    by_target = {}
     for target in ['cord', 'react']:
         totals = {}
+        by_target[target] = []
         passed = 0
         for pair in pairs:
             run = pair[target]
@@ -43,13 +47,26 @@ def compare(manifest):
                 raise ValueError('Duplicate log')
             seen.add(path)
             passed += run['passed']
-            for k, v in usage(path).items():
+            measured = usage(path)
+            by_target[target].append(measured['input_tokens'] + measured['output_tokens'])
+            for k, v in measured.items():
                 totals[k] = totals.get(k, 0) + v
         tokens = totals['input_tokens'] + totals['output_tokens']
         result[target] = dict(**totals, runs=len(pairs), passed=passed,
+                              uncached_input_tokens=totals['input_tokens']-totals['cached_input_tokens'],
+                              total_tokens=tokens, success_rate=passed/len(pairs),
                               tokens_per_success=tokens/passed if passed else None)
     a, b = [result[k]['tokens_per_success'] for k in ['cord','react']]
     result['reduction_pct'] = round(100*(1-a/b), 2) if a and b else None
+    # Matched successes only. The main estimate above still charges failed runs.
+    deltas = sorted(100*(1-c/r) for pair,c,r in zip(pairs,by_target['cord'],by_target['react'])
+                    if pair['cord']['passed'] and pair['react']['passed'] and r)
+    result['matched_successes'] = len(deltas)
+    if deltas:
+        result['matched_reduction_pct'] = dict(
+            median=statistics.median(deltas),
+            p10=deltas[math.ceil(.10*len(deltas))-1],
+            p90=deltas[math.ceil(.90*len(deltas))-1])
     return result
 
 

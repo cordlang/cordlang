@@ -27,10 +27,10 @@ The single authored implementation in each language uses the same [CSS](cord/pub
 
 | Encoding | Cord UI | React UI | Reduction | CSS + data | Cord total | React total | Reduction |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| o200k_base | 806 | 1,353 | 40.4% | 1,586 | 2,392 | 2,939 | 18.6% |
-| cl100k_base | 824 | 1,332 | 38.1% | 1,592 | 2,416 | 2,924 | 17.4% |
+| o200k_base | 770 | 1,353 | 43.1% | 1,586 | 2,356 | 2,939 | 19.8% |
+| cl100k_base | 788 | 1,332 | 40.8% | 1,592 | 2,380 | 2,924 | 18.6% |
 
-Adding the cost of a single `cordlang ai context --mini` to Cord alone leaves **14.3%** and **13.1%** savings respectively. This is a sensitivity calculation. Neither the total bill for authoring a site nor the success rate of independent model sessions can be inferred from file lengths. A CSS-heavy site has less room for savings. Share a design system between pages and avoid resending it on each edit.
+Adding the cost of a single `cordlang ai context --mini` to Cord alone leaves **15.5%** and **14.3%** savings respectively. This is a sensitivity calculation. Neither the total bill for authoring a site nor the success rate of independent model sessions can be inferred from file lengths. A CSS-heavy site has less room for savings. Share a design system between pages and avoid resending it on each edit.
 
 ### Behavior verified
 
@@ -49,3 +49,11 @@ For an end-to-end comparison give both agents the public CSS and JSON, identical
 ```
 
 The summary counts cached input once, includes failed attempts in the numerator, and reports no reduction if either side lacks successful trials. The results table above measures source only. No paired billing logs were available for this run.
+
+### Compact forms and session checks
+
+Run `node bench/storefront/count.cjs --manifest` for LF-normalized SHA-256 hashes and per-file token counts. The canonical expansion of the three fields and five messages restores 806 / 824 UI tokens. The compact source saves 36 in each encoding. The Shop summary from `cordlang ai inspect Shop bench/storefront/cord` is 65 o200k tokens against 611 for the file. It omits implementation details. Count any subsequent reads as part of agent usage.
+
+Run `python3 bench/storefront/profile.py` for 25 complete process timings per command after three warmups. Browser checks also compare 500 deterministic WASM calls using three versions of Coffee (original, same-length edit, invalid) with cold responses on four targets. They verify cache hits and reset. See [the research plan](../../docs/TOKEN_ECONOMY.md) for coverage limits.
+
+The paired report includes total tokens per successful task across all attempts and separate p10, median and p90 savings on matched successes only. Supply all attempts, keep separate manifests for creation and maintenance, and exclude logs containing incomplete or unmetered turns from published comparisons.

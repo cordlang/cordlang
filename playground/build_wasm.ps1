@@ -157,7 +157,7 @@ $Flags = @(
   "-O2", "-std=c17", "-Wall", "-Wno-unused-parameter", "-Wno-unused-function",
   "-D_DEFAULT_SOURCE", "-DCORDLANG_WASM=1", "-Isrc",
   "-sWASM=1", "-sMODULARIZE=1", "-sEXPORT_ES6=1", "-sEXPORT_NAME=createCordlang",
-  "-sEXPORTED_FUNCTIONS=_cordlang_compile,_cordlang_compile_project,_cordlang_free,_cordlang_version,_malloc,_free",
+  "-sEXPORTED_FUNCTIONS=_cordlang_compile,_cordlang_compile_project,_cordlang_free,_cordlang_version,_cordlang_session,_cordlang_session_hits,_malloc,_free",
   "-sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,stringToUTF8,lengthBytesUTF8,getValue,setValue",
   "-sALLOW_MEMORY_GROWTH=1", "-sSTACK_SIZE=262144", "-sENVIRONMENT=web,worker",
   "-sERROR_ON_UNDEFINED_SYMBOLS=1"

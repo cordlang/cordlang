@@ -10,7 +10,8 @@ const encodings = ['o200k_base', 'cl100k_base'].map(name => ({
   name, encode: require('gpt-tokenizer/encoding/' + name).encode
 }));
 const read = file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-const shorten = source => source.replace(
+const directives = require('./directives.cjs');
+const shorten = source => directives(source).replace(
   /^([ \t]*[A-Za-z_]\w*)[ \t]+"#\{([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\}"(?=[ \t]|$)/gm,
   '$1=$2'
 );
@@ -37,10 +38,11 @@ function verify(original, compact) {
 
 if (process.argv[2]) {
   const source = read(process.argv[2]);
-  const candidate = shorten(source);
+  const expand = process.argv[3] === '--expand-ui';
+  const candidate = expand ? directives(source, true) : shorten(source);
   verify(source, candidate);
   const improves = encodings.every(({ encode }) => encode(candidate).length <= encode(source).length);
-  process.stdout.write(improves ? candidate : source);
+  process.stdout.write(expand || improves ? candidate : source);
 } else {
   const fixtures = [
     ['counter', 'cases/counter/app.cord', 'cases/counter/Counter.jsx', 'cases/counter/Counter.svelte'],

@@ -6,8 +6,63 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Per-thread, opt-in cache of unresolved ASTs. Project assembly mutates its
+ * inputs, so only clones ever leave the cache. Re-resolve imports on every run. */
+typedef struct {
+  char *source;
+  size_t length;
+  Node *root;
+} ParseSnapshot;
+
+enum { SNAPSHOT_COUNT = 16, SNAPSHOT_BYTES = 16384 };
+static _Thread_local ParseSnapshot snapshots[SNAPSHOT_COUNT];
+static _Thread_local unsigned snapshot_cursor, snapshot_hits;
+static _Thread_local int session_enabled;
+
+void compiler_session_enable(int enable) {
+  for (unsigned i = 0; i < SNAPSHOT_COUNT; i++) {
+    free(snapshots[i].source);
+    if (snapshots[i].root) node_free(snapshots[i].root);
+    snapshots[i] = (ParseSnapshot){0};
+  }
+  snapshot_cursor = snapshot_hits = 0;
+  session_enabled = enable;
+}
+
+unsigned compiler_session_hits(void) { return snapshot_hits; }
+
+static AST *snapshot_get(const char *source, size_t length) {
+  for (unsigned i = 0; i < SNAPSHOT_COUNT; i++) {
+    ParseSnapshot *s = &snapshots[i];
+    if (s->source && s->length == length && !memcmp(source, s->source, length)) {
+      AST *copy = ast_create();
+      node_free(copy->root);
+      copy->root = node_clone(s->root);
+      snapshot_hits++;
+      return copy;
+    }
+  }
+  return NULL;
+}
+
+static void snapshot_save(const char *source, size_t length, const AST *ast) {
+  char *bytes = malloc(length + 1);
+  if (!bytes) return;
+  memcpy(bytes, source, length);
+  bytes[length] = 0;
+  ParseSnapshot *s = &snapshots[snapshot_cursor++ % SNAPSHOT_COUNT];
+  free(s->source);
+  if (s->root) node_free(s->root);
+  *s = (ParseSnapshot){bytes, length, node_clone(ast->root)};
+}
+
 CompileResult compiler_parse_source(const char *source, size_t source_len) {
   CompileResult result = {0};
+  int cache = session_enabled && source && source_len <= SNAPSHOT_BYTES;
+  if (cache && (result.ast = snapshot_get(source, source_len))) {
+    result.ok = 1;
+    return result;
+  }
   Lexer *lexer = lexer_create(source, source_len);
   Parser *parser = parser_create(lexer);
   AST *ast = parser_parse(parser);
@@ -25,6 +80,7 @@ CompileResult compiler_parse_source(const char *source, size_t source_len) {
 
   result.ok = 1;
   result.ast = ast;
+  if (cache) snapshot_save(source, source_len, ast);
   parser_destroy(parser);
   lexer_destroy(lexer);
   return result;

@@ -28,7 +28,14 @@ int check_service_on_ast(Node *root, const char *file_label, DiagList *out) {
   collect_contexts_and_routes(root, &ctx);
   check_routes(&ctx, &defs, out, file_label);
   check_prop_types(root, out, file_label);
-  walk_checks(root, &defs, &ctx, NULL, out, file_label);
+  if (ctx.failed || defs.failed || dups.failed || ctx.contexts.failed)
+    diag_emit(out, DIAG_ERROR, file_label, 1, 1, "out of memory indexing project");
+  else
+    walk_checks(root, &defs, &ctx, NULL, out, file_label);
+  cord_set_clear(&defs);
+  cord_set_clear(&dups);
+  cord_set_clear(&ctx.contexts);
+  free(ctx.routes);
   return diag_error_count(out) > 0 ? 1 : 0;
 }
 
@@ -55,7 +62,14 @@ int check_service_on_module(Node *root, const char *file_label, DiagList *out) {
   collect_contexts_and_routes(root, &ctx);
   /* Skip check_routes: route targets live in other modules in the ESM graph. */
   check_prop_types(root, out, file_label);
-  walk_checks(root, &defs, &ctx, NULL, out, file_label);
+  if (ctx.failed || defs.failed || dups.failed || ctx.contexts.failed)
+    diag_emit(out, DIAG_ERROR, file_label, 1, 1, "out of memory indexing project");
+  else
+    walk_checks(root, &defs, &ctx, NULL, out, file_label);
+  cord_set_clear(&defs);
+  cord_set_clear(&dups);
+  cord_set_clear(&ctx.contexts);
+  free(ctx.routes);
   return diag_error_count(out) > 0 ? 1 : 0;
 }
 

@@ -457,6 +457,16 @@ else
 fi
 
 echo ""
+if command -v python3 >/dev/null 2>&1; then
+  for suite in compact_scale cord_edit; do
+    if python3 "$ROOT/tests/$suite.py"; then
+      passed=$((passed + 1))
+    else
+      failed=$((failed + 1))
+    fi
+  done
+fi
+
 echo "Results: $passed passed, $failed failed, $updated golden writes"
 if [[ "$failed" -gt 0 ]]; then
   exit 1
