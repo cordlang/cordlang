@@ -51,3 +51,7 @@ yarn-error.log*
 *.key
 credentials.json
 **/secrets.json
+
+# Local inference
+*.gguf
+/loma-run-*/

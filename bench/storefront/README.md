@@ -58,8 +58,35 @@ Run `python3 bench/storefront/profile.py` for 25 complete process timings per co
 
 The paired report includes total tokens per successful task across all attempts and separate p10, median and p90 savings on matched successes only. Supply all attempts, keep separate manifests for creation and maintenance, and exclude logs containing incomplete or unmetered turns from published comparisons.
 
-### GitHub Actions
+### Local AI benchmark
 
-[Loma token benchmark](../../.github/workflows/loma.yml) measures source and runs the browser checks on pull requests to master or main. Manual runs default to the same checks. To collect actual usage after the workflow lands on the default branch, add an Actions secret named `OPENAI_API_KEY`. Under Actions, select **Loma token benchmark → Run workflow** on a trusted revision and enable **metered**. This spends API credits. The default pilot allows one pair with two attempts per side, up to four requests with 6,000 output tokens each. Repairs resend the task, prior submission and diagnostics.
+GitHub Actions runs source counts, mock accounting tests and browser checks only. The local runner loads a trusted GGUF chat model directly with llama.cpp. No API key, server or automatic model download is involved. Use Python 3.11+, a model supporting 24,576 context tokens, and a local Docker daemon. Remote Docker contexts would expose generated code and are rejected.
 
-The judge first replays both controls offline in Docker. Each submission gets the same CSS, catalog and brief. Cord also receives a counted syntax example. Both build to React. This measures UI generation against supplied assets, excluding asset creation, human work and external agent tools. Inspect `metered/report.json`, `pairs.json` and usage JSONL in the run artifact within 14 days. The primary metric divides all input and output tokens by successful tasks on each side. A lower Cord pass rate or no matched successes makes the threshold inconclusive. One pilot cannot establish a general savings rate.
+Prepare dependencies once while online, after running the reproduction steps above. This builds the judge from public fixtures. Keep the model outside the checkout.
+
+```sh
+# Only for direct GGUF inference
+python3 -m pip install llama-cpp-python
+work=$(mktemp -d)
+python3 bench/storefront/meter/seed.py "$work/image"
+docker build -t loma-judge "$work/image"
+python3 -B bench/storefront/meter/replay.py "$work"
+```
+
+Disconnect the machine from the network for private inference. Run from the repository root and use a fresh output directory outside the checkout.
+
+```sh
+python3 -B bench/storefront/meter/run.py "$HOME/loma-run-01" --model "$HOME/models/coder.gguf" --pairs 3 --attempts 2
+```
+
+The judge uses a disposable container with networking disabled. Both submissions use React builds, the same CSS, catalog and brief. Cord receives an additional counted syntax example. The local report includes the model fingerprint, usage and success rates. Cache hits are unknown. Each repair includes the previous submission and diagnostics. Failed attempts count toward tokens per success. A lower Cord pass rate or no matched success leaves the threshold inconclusive. The experiment excludes asset creation and external tools.
+
+### Using OpenCode from your terminal
+
+Follow the Docker setup above, skipping llama-cpp-python. Choose an installed provider/model from `opencode models`. Replace the example ID with your own.
+
+```sh
+python3 -B bench/storefront/meter/run.py "$HOME/loma-run-02" --opencode local/coder --pairs 3 --attempts 2
+```
+
+This explicitly invokes your configured CLI in a temporary directory with tools denied. Choose a local provider and disconnect for offline use. Remote providers (including hosted Grok) can receive the public task, generated code and repair diagnostics and may charge for usage. Review global plugins, session retention and provider settings before enabling this option. No model is selected automatically. The CLI must support JSON step_finish events with separate input, output, reasoning and cache counts. Missing or inconsistent totals abort the run. The CLI controls its own output limits.
