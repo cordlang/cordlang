@@ -113,7 +113,7 @@ int svelte_is_markup_child_kind(IrKind k) {
 void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
   for (size_t i = 0; i < node->n_kids; i++) {
     IrNode *child = node->kids[i];
-    if (!child) continue;
+    if (!child || child->kind == IR_ATTR || child->kind == IR_EVENT) continue;
     if (child->kind == IR_FOR) {
       const char *var = child->name ? child->name : "item";
       const char *list = child->value ? child->value : "items";
@@ -123,36 +123,20 @@ void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) 
         svelte_sb_appendf(sb, "{#each %s || [] as %s (%s)}\n", list, var, key);
       else
         svelte_sb_appendf(sb, "{#each %s || [] as %s}\n", list, var);
-      for (size_t j = 0; j < child->n_kids; j++) {
-        IrNode *ch = child->kids[j];
-        if (ch->kind == IR_ATTR || ch->kind == IR_EVENT) continue;
-        svelte_gen_node_ir(sb, ch, depth + 1, is_layout);
-      }
+      svelte_gen_children_ir(sb, child, depth + 1, is_layout);
       svelte_sb_indent(sb, depth);
       svelte_sb_append(sb, "{/each}\n");
     } else if (child->kind == IR_IF) {
       const char *cond = child->value ? child->value : "true";
-      int has_else = 0;
-      size_t else_idx = 0;
-      for (size_t j = i + 1; j < node->n_kids; j++) {
-        if (node->kids[j]->kind == IR_TEXT && node->kids[j]->value &&
-            strcmp(node->kids[j]->value, "__else__") == 0) {
-          has_else = 1;
-          else_idx = j;
-          break;
-        }
-      }
+      IrNode *otherwise = ir_else_for(node, i);
       svelte_sb_indent(sb, depth);
       svelte_sb_appendf(sb, "{#if %s}\n", cond);
-      for (size_t j = 0; j < child->n_kids; j++)
-        svelte_gen_node_ir(sb, child->kids[j], depth + 1, is_layout);
-      if (has_else) {
+      svelte_gen_children_ir(sb, child, depth + 1, is_layout);
+      if (otherwise) {
         svelte_sb_indent(sb, depth);
         svelte_sb_append(sb, "{:else}\n");
-        IrNode *en = node->kids[else_idx];
-        for (size_t j = 0; j < en->n_kids; j++)
-          svelte_gen_node_ir(sb, en->kids[j], depth + 1, is_layout);
-        i = else_idx;
+        svelte_gen_children_ir(sb, otherwise, depth + 1, is_layout);
+        i++;
       }
       svelte_sb_indent(sb, depth);
       svelte_sb_append(sb, "{/if}\n");
@@ -165,8 +149,7 @@ void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) 
       const char *cond = child->value ? child->value : "true";
       svelte_sb_indent(sb, depth);
       svelte_sb_appendf(sb, "{#if %s}\n", cond);
-      for (size_t j = 0; j < child->n_kids; j++)
-        svelte_gen_node_ir(sb, child->kids[j], depth + 1, is_layout);
+      svelte_gen_children_ir(sb, child, depth + 1, is_layout);
       svelte_sb_indent(sb, depth);
       svelte_sb_append(sb, "{/if}\n");
     } else if (irw_hook_is(child, "loading") || irw_hook_is(child, "suspense")) {

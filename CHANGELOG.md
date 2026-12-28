@@ -66,7 +66,7 @@ Language surface versions follow [`docs/SPEC.md`](./docs/SPEC.md) and [`docs/VER
   - `esm_ir.c` — IR → module emit (`component` modules + entry with `routes` / `theme`)
   - `esm_runtime.c` — client runtime (`h`, `frag`, `txt`, `keyed`, `component`, `mount`, `navigate`, `$` hooks) + shell HTML + HMR client
   - `esm_css.c` — utility `base.css` JIT for classes used by the project
-- **Shared attr→class mapping** — `backends/cord_class.{c,h}` (react / svelte / vue / solid stay byte-identical)
+- **Shared attr→class mapping** — `backends/shared/cord_class.{c,h}` (react / svelte / vue / solid stay byte-identical)
 - **Module resolution API** — `compiler_port` helpers for multi-file `use` / route refs without flattening
 - **Dev server + SSE reload** — `runtime/dev_server.{c,h}` + `preview_service` URL map (`/`, `*.cord`, `/@cord/*`, statics, SPA fallback)
 - **CLI** — `cordlang run` / `run preview` = ESM native server; `run html` = legacy single-document preview; `run --no-open` skips browser open

@@ -245,9 +245,9 @@ Regla práctica:
 | `src/adapters/outbound/backends/esm/esm_runtime.c` | Runtime JS + shell HTML + soft-update client |
 | `src/adapters/outbound/backends/esm/esm_css.c` | JIT `base.css` |
 | `src/adapters/outbound/backends/esm/esm_backend.h` | API del backend |
-| `src/adapters/outbound/backends/cord_class.c` | Mapeo attr → clase (compartido con otros backends) |
+| `src/adapters/outbound/backends/shared/cord_class.c` | Mapeo attr → clase (compartido con otros backends) |
 | `src/adapters/outbound/runtime/dev_server.c` | HTTP + SSE (`reload` on change) |
-| `src/application/preview_service.c` | Handler de URLs / compile por request / cache / `build esm` |
+| `src/application/preview/preview_service.c` | Handler de URLs / compile por request / cache / `build esm` |
 | `src/adapters/outbound/runtime/preview_server.c` | Server del **legacy** `run html` |
 
 Regresiones: `tests/regression/esm-attr-not-identifier/`,
@@ -261,3 +261,11 @@ Regresiones: `tests/regression/esm-attr-not-identifier/`,
 - Meta Next/SvelteKit (wrappers SPA, no RSC/SSR completo): [NEXT.md](./NEXT.md) · [SVELTEKIT.md](./SVELTEKIT.md)
 - Contrato IA / loop: [AI_CONTEXT.md](./AI_CONTEXT.md) · [AI_WORKFLOW.md](./AI_WORKFLOW.md)
 - Arquitectura del compilador: [ARCHITECTURE.md](./ARCHITECTURE.md)
+
+## Compact text extension
+
+`h2=item.name bold` expands to `h2 "#{item.name}" bold`. Rebuild the CLI or WASM module before using the extension. Previously compiled playground bundles may only accept quoted interpolation.
+
+## Storefront integration
+
+State setters are available as callback props. The preview server uses no-store. A cacheable API response is required for session reuse. [Example and test instructions](../bench/storefront/README.md).

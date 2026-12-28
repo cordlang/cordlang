@@ -1,0 +1,105 @@
+<!-- ===== src/components/Catalog.vue ===== -->
+<!-- cordlang: source=src/components/Catalog.cord -->
+<script setup>
+import { ref, watchEffect } from 'vue';
+const open = ref(true);
+const notice = ref(0);
+const chosen = ref('');
+const products = ref(null);
+const productsError = ref(null);
+const productsLoading = ref(true);
+watchEffect((onCleanup) => {
+    let cancelled = false;
+    const controller = new AbortController();
+    onCleanup(() => { cancelled = true; controller.abort(); });
+    productsLoading.value = true;
+    productsError.value = null;
+    fetch("/api/products.json", { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
+      .then((data) => { if (!cancelled) products.value = data; })
+      .catch((err) => { if (!cancelled) productsError.value = err; })
+      .finally(() => { if (!cancelled) productsLoading.value = false; });
+  });
+function setOpen(v) { open.value = typeof v === 'function' ? v(open.value) : v; }
+function setNotice(v) { notice.value = typeof v === 'function' ? v(notice.value) : v; }
+function setChosen(v) { chosen.value = typeof v === 'function' ? v(chosen.value) : v; }
+</script>
+
+<template>
+<div class="flex flex-col gap-16 p-24">
+  <h1 class="font-bold">
+    Catalog
+  </h1>
+  <button class="btn" @click="() => setOpen(!open)">
+    Toggle
+  </button>
+  <template v-if="notice">
+    <p>
+      Offer
+    </p>
+  </template>
+  <template v-if="open">
+    <template v-if="productsLoading">
+      <p>
+        Loading
+      </p>
+    </template>
+    <template v-if="productsError">
+      <p>
+        Try again
+      </p>
+    </template>
+    <template v-if="products">
+      <template v-for="item in (products || [])" :key="item.id">
+        <template v-if="item.active">
+          <div class="card p-16">
+            <h2 class="font-bold">
+              {{ item.name }}
+            </h2>
+            <p>
+              {{ item.description }}
+            </p>
+            <span class="text-muted">
+              {{ item.price }}
+            </span>
+            <button class="btn" @click="() => setChosen(item.name)">
+              Choose
+            </button>
+          </div>
+        </template>
+<template v-else>
+          <p>
+            Unavailable
+          </p>
+        </template>
+      </template>
+    </template>
+  </template>
+<template v-else>
+    <p>
+      Closed
+    </p>
+  </template>
+  <template v-if="chosen">
+    <h3>
+      {{ chosen }}
+    </h3>
+  </template>
+</div>
+</template>
+
+<!-- ===== src/router.js ===== -->
+export const router = null;
+
+<!-- ===== src/App.vue ===== -->
+<!-- cordlang: source=src/app.cord -->
+<script setup>
+import Catalog from './components/Catalog.vue';
+</script>
+
+<template>
+  <Catalog />
+</template>

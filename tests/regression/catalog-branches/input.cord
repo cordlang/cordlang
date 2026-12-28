@@ -1,0 +1,27 @@
+def Catalog
+  state open=true,notice=0,chosen=""
+  fetch products = "/api/products.json"
+  col gap=16 p=24
+    h1 "Catalog" bold
+    btn "Toggle" @click=setOpen(!open)
+    if notice
+      p "Offer"
+    if open
+      if productsLoading
+        p "Loading"
+      if productsError
+        p "Try again"
+      if products
+        for item in products key=item.id
+          if item.active
+            card p=16
+              h2=item.name bold
+              p=item.description
+              span=item.price muted
+              btn "Choose" @click=setChosen(item.name)
+          else
+            p "Unavailable"
+    else
+      p "Closed"
+    if chosen
+      h3=chosen

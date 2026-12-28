@@ -19,7 +19,7 @@ def Name
 |------|-----------|------------|
 | `state x=0` | `useState` + `setX` | `$state` + `setX` |
 | `props a=""` / `props a: string = ""` | props (+ `check` types) | `$props()` |
-| `computed y = x*2` | `useMemo` | `$derived` |
+| `computed y = x*2` | render expression | `$derived` |
 | `effect` / `layoutEffect` | `useEffect` / `useLayoutEffect` | `$effect` / `$effect.pre` |
 | `ref el` | `useRef` | `$state` + `bind:this` |
 | `ctx t = Theme` | `useContext` | `getContext` |
@@ -72,3 +72,7 @@ run | run react|svelte|vue [--check] [--watch] | run html
 check [--json] | analyze [--json] | ai [check|context|doctor] | fmt | symbols | goto Name
 compile file.cord --backend esm|react|svelte|vue|html|--ir
 ```
+
+## Compact text extension
+
+`h2=item.name bold` expands to `h2 "#{item.name}" bold`. Keep quoted interpolation for mixed text such as `p "Total: #{n}"`.

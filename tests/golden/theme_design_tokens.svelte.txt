@@ -3,7 +3,7 @@
 <script>
 </script>
 
-<section class="cord-section p-24">
+<section class="cord-section md:p-48 p-24">
   <div class="flex flex-col gap-16">
     <h1 type="display">
       Design tokens

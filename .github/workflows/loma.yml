@@ -1,0 +1,52 @@
+name: Loma token benchmark
+on:
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Prepare tools
+        run: |
+          make
+          npm install --prefix "$RUNNER_TEMP/tools" gpt-tokenizer@3.4.0
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/pip" install playwright==1.51.0
+          "$RUNNER_TEMP/venv/bin/python" -m playwright install --with-deps chromium
+          mkdir results
+      - name: Source counts and cold compiler timings
+        run: |
+          python -B bench/storefront/meter/test_meter.py
+          node bench/compare/roundtrip.cjs
+          node bench/storefront/count.cjs --manifest | tee results/source.jsonl
+          python bench/storefront/profile.py > results/timing.json
+          echo '## Loma · source tokens only' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          grep '"cordTotal"' results/source.jsonl >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+      - name: Validate Loma storefronts and WASM
+        run: |
+          set -o pipefail
+          python bench/storefront/check.py | tee results/browser.log
+      - name: Save source, build and browser evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: loma-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/
+          retention-days: 14
+          if-no-files-found: warn

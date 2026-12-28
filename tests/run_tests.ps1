@@ -197,7 +197,7 @@ if (Test-Path -LiteralPath $RegRoot) {
     $expectFail = Join-Path $dir.FullName "expect_check_nonzero"
     if (Test-Path -LiteralPath $expectFail) {
       $label = "regression/$slug (check)"
-      $out = & $Cordlang check $inputCord 2>&1 | Out-String
+      $out = (& $Cordlang check $inputCord 2>&1 | ForEach-Object { $_.ToString() }) -join "`n"
       $ec = $LASTEXITCODE
       if ($ec -eq 0) {
         Write-Host ("FAIL: " + $label + " - expected non-zero check") -ForegroundColor Red
@@ -206,7 +206,7 @@ if (Test-Path -LiteralPath $RegRoot) {
         $needlePath = Join-Path $dir.FullName "expect_check_contains.txt"
         if (Test-Path -LiteralPath $needlePath) {
           $needle = (Get-Content -LiteralPath $needlePath -TotalCount 1)
-          if ($out -like ("*" + $needle + "*")) {
+          if ($out.Contains($needle)) {
             Write-Host ("PASS: " + $label) -ForegroundColor Green
             $passed = $passed + 1
           } else {

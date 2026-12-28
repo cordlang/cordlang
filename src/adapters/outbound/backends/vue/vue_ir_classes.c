@@ -21,6 +21,18 @@ void vue_collect_classes_ir(char *classes, size_t sz, const IrNode *node,
     const char *k = c->name;
     const char *v = c->value ? c->value : "";
 
+    if (!strncmp(k, "aria-", 5) || !strncmp(k, "data-", 5)) continue;
+    if (!strncmp(k, "sm:", 3) || !strncmp(k, "md:", 3) || !strncmp(k, "lg:", 3)) {
+      char piece[160];
+      irw_responsive_piece(piece, sizeof(piece), k, v, has_between);
+      strncat(classes, piece, sz - strlen(classes) - 1);
+      continue;
+    }
+    if (!strcmp(k, "class") && *v) {
+      strncat(classes, " ", sz - strlen(classes) - 1);
+      strncat(classes, v, sz - strlen(classes) - 1);
+      continue;
+    }
     /* Bool-like attrs (name is the flag / size token) */
     if (vue_attr_is_true(c) || (!c->value || !c->value[0])) {
       if (strcmp(k, "between") == 0)

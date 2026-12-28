@@ -5,7 +5,7 @@ The router matched nothing, so every URL rendered the 404 view even though the
 project declared nine routes.
 
 **Cause.** `ir_from_ast` maps `NODE_ROUTE` to `IR_ROUTE` with the URL in `name`
-and the target in `value` (see the comment in `src/domain/ir.c`). The ESM emitter
+and the target in `value` (see the comment in `src/domain/ir/ir.c`). The ESM emitter
 read `value` / `value2`, so the target came back NULL and every route was skipped.
 
 **Fix.** Read `name` for the path and `value` for the target, matching the React

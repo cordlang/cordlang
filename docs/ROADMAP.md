@@ -222,8 +222,8 @@ Ejemplos: `examples/phase_b_lazy_head.cord`, `examples/fetch_form.cord`, `tests/
 
 | # | Item | Estado | Notas |
 |---|------|--------|-------|
-| C1 | **IR canónico** post-AST | ✅ | `domain/ir.{c,h}` → `ir_from_ast` + `ir_dump`; `compile --ir` |
-| C2 | Expr language | ✅ | `domain/expr.{c,h}` normalize/validate; usado al bajar expr al IR |
+| C1 | **IR canónico** post-AST | ✅ | `domain/ir/ir.{c,h}` → `ir_from_ast` + `ir_dump`; `compile --ir` |
+| C2 | Expr language | ✅ | `domain/expressions/expr.{c,h}` normalize/validate; usado al bajar expr al IR |
 | C3 | Type checker liviano | ✅ | `check_service`: unknown components, routes, dups, use vacío |
 | C4 | Diagnostics con span | ✅ | `domain/diag` → `file:line:col: error\|warning: …` |
 | C5 | Source maps | ✅ | VLQ mappings from `cordlang: source=` markers (`--sourcemap`) |
@@ -378,7 +378,7 @@ Objetivo: pasar de “interesante” a **serio para contribuidores** (confianza 
 | H2.1 | Spec formal v0.x | ✅ | [`SPEC.md`](./SPEC.md) |
 | H2.2 | Benchmarks de compile | ✅ | `make bench` / `bench/run_bench.sh`; CI opcional `bench.yml` |
 | H2.3 | Comparación Cord vs JSX/Svelte | ✅ | `bench/compare/` + `RESULTS.md` (tamaño / compile, no FPS) |
-| H3 | IR passes (plugins v1) | ✅ | `domain/ir_pass` + `--pass` / `passes` en json; `strip-debug` |
+| H3 | IR passes (plugins v1) | ✅ | `domain/ir/ir_pass` + `--pass` / `passes` en json; `strip-debug` |
 
 **DoD H:** ✅ suite de regresión en CI; docs de arquitectura + SPEC; benches locales; passes opt-in sin romper goldens por defecto.
 

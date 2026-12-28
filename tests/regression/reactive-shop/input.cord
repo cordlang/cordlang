@@ -1,0 +1,13 @@
+def Badge
+  props variant,amount,update
+  computed doubled=amount*2
+  btn=doubled @click=update(amount+1)
+
+def Parent
+  state n=1,q=""
+  computed found=q.trim().includes("a")
+  grid cols=1 md:cols=2 lg:cols=3 class=panel
+    input search bind=q required aria-label="Find"
+    Badge variant=dark amount=n update=setN
+    if found
+      btn "Reset" @click=setQ("")

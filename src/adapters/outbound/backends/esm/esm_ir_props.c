@@ -21,6 +21,13 @@ void esm_ir_gen_props_object(Sb *sb, IrNode *node, const char *tag,
     if (strcmp(k, "__file__") == 0 || strcmp(k, "style") == 0) continue;
     if (strcmp(k, "key") == 0) continue; /* emitted by the `for` wrapper */
 
+    if (is_component && !strcmp(k, "variant") && v) {
+      if (wrote) esm_ir_sb_add(sb, ",");
+      esm_ir_sb_add(sb, " variant: ");
+      esm_ir_emit_sq_string(sb, v);
+      wrote = 1;
+      continue;
+    }
     if (!is_component) {
       /* Layout attrs already folded into `class`. */
       if (cord_is_style_attr_name(k)) continue;

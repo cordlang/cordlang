@@ -1,333 +1,163 @@
 # Cordlang
 
-> **Un lenguaje compacto de UI para agentes de IA.** Escribe `.cord` con menos ceremonia y tokens que JSX; Cordlang lo baja a un **IR canónico** y emite React, Svelte 5, Vue 3 o un preview ESM nativo.
+**English** · [Español](README.es.md) · [Playground](docs/PLAYGROUND.md) · [Guide](docs/GUIDE.md) · [Examples](docs/EXAMPLES.md) · [Roadmap](ROADMAP.md)
 
-| Escribe | Valida | Ejecuta o integra |
-|----------|---------|-------------------|
-| `src/**/*.cord` | `cordlang check` / `analyze` | `cordlang run` / `run react\|svelte\|vue` |
+**A compact UI language for AI agents.** Write a component once in `.cord`, check it locally and preview it without Node.js. The same source can generate a React, Svelte 5 or Vue 3 project. Compilation runs locally in C and never calls a language model.
 
-**Official:** ESM preview, React, Svelte y Vue. **Experimental:** Solid, HTML legacy, email, PDF, Next y SvelteKit. Sin LLM en `compile`.
+[Try the Loma storefront](bench/storefront/README.md) · 726 Cord tokens vs 1,353 JSX tokens for the UI with o200k_base. Including shared CSS and product data, the reduction was 21.3%.
 
-Cordlang es el **lenguaje** (compilador + IR + interop/preview), no el framework web de producto. Ese papel pertenece a **[Runix](./docs/RUNIX.md)**: una capa separada para web, SEO, runtime y deploy.
+## One counter, four ways to run it
 
-## Un componente pequeño
+In this example, the agent writes **116 tokens** of Cordlang. The hand-written JSX takes **197** with the same tokenizer (`o200k_base`).
 
 ```cord
 def Counter
   state count=0
-  props label: string = "Counter"
+  props label="Counter"
 
   col gap=16 p=24 center
     h1 "#{label}" size=2xl bold
-    p "Count: #{count}" muted
+    p "Count: #{count}" size=lg muted
     row gap=8 center
       btn "-" @click=setCount(count - 1) variant=outline
       span "#{count}" size=4xl bold
       btn "+" @click=setCount(count + 1) variant=primary
+    btn "Reset" @click=setCount(0) variant=ghost
 ```
 
-## Empieza en segundos
+<p align="center">
+  <img src="assets/cord-counter.png" width="480" alt="Native preview after pressing + twice. The count is 2.">
+</p>
 
-```bash
-cordlang run              # ESM native preview (no Node) — default
-cordlang run --no-open    # same server, don't open browser
-cordlang run html         # legacy single-document HTML preview
-cordlang run react        # Vite + React + Tailwind → dist/react
-cordlang run svelte       # Vite + Svelte 5 runes → dist/svelte
-cordlang run vue          # Vite + Vue 3 → dist/vue
-cordlang check            # diagnostics anti-alucinación
-cordlang analyze          # score heurístico (sin LLM)
+The screenshot shows the [benchmark component](bench/compare/cases/counter/app.cord) mounted in the counter template. The stock template uses a simpler component.
+
+<details>
+<summary>Compare the hand-written JSX</summary>
+
+```jsx
+export default function Counter({ label = "Counter" }) {
+  const [count, setCount] = React.useState(0);
+  return (
+    <div className="flex flex-col gap-4 p-6 items-center">
+      <h1 className="text-2xl font-bold">{label}</h1>
+      <p className="text-lg text-gray-500">Count: {count}</p>
+      <div className="flex gap-2 items-center">
+        <button className="btn outline" onClick={() => setCount(count - 1)}>-</button>
+        <span className="text-4xl font-bold">{count}</span>
+        <button className="btn primary" onClick={() => setCount(count + 1)}>+</button>
+      </div>
+      <button className="btn ghost" onClick={() => setCount(0)}>Reset</button>
+    </div>
+  );
+}
 ```
 
-The same multi-file `src/**/*.cord` feeds every CLI backend; the browser playground compiles a virtual project with the same `use` / `route` resolution.
+</details>
 
----
+### How much source does the agent write?
 
-## Why
+| Tokenizer | Cordlang | JSX | Svelte | Fewer tokens vs JSX | vs Svelte |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `o200k_base` | 116 | 197 | 189 | 41.1% | 38.6% |
+| `cl100k_base` | 116 | 185 | 189 | 37.3% | 38.6% |
 
-| Goal | How Cordlang helps |
-|------|---------------------|
-| **Token cost / vibecode** | Dense `.cord` → cheaper prompts, context, and diffs vs JSX |
-| Less boilerplate for UI | Indent + attrs + `#{expr}` instead of JSX/Svelte ceremony |
-| AI-friendly surface | Schema + deterministic `check` / `analyze` (no LLM in compile) |
-| One source, many targets | IR → ESM preview / React / Svelte / Vue (meta backends after the AI loop) |
-| Real apps | Routes, layouts, state, forms, lazy, context, fetch… |
+These counts cover the [three source files](bench/compare/cases/counter/) with LF line endings. They exclude prompts, retries, dependencies and generated output. One component cannot predict the cost of a full app.
 
-**No somos “JSX más corto” ni otro framework.** Somos el lenguaje + IR + DX para que la IA escriba UI válida; **Runix** es el framework web de producto ([`docs/RUNIX.md`](./docs/RUNIX.md)).
+<details>
+<summary>Reproduce the counts and browser checks</summary>
 
----
+From the repository root with Node.js and npm
 
-## Status
+```sh
+npm install --no-save --package-lock=false gpt-tokenizer@3.4.0
+node bench/compare/tokens.cjs
+```
 
-| Surface | Current state |
-|---------|---------------|
-| Language | **1.0** syntax freeze; see [`docs/SPEC.md`](./docs/SPEC.md) |
-| CLI / LSP | **0.0.013 alpha**; see [`docs/VERSIONING.md`](./docs/VERSIONING.md) |
-| Official targets | ESM preview, React, Svelte and Vue |
-| Tooling | `check`, `fmt`, `analyze`, `symbols`, `goto`, `--watch`, `--check` |
-| Playground | WASM multi-file project UI (`cordlang_compile_project`); CI rebuild + release zip |
+After building the CLI, use Bash, Python in a virtual environment and Node.js/npm. Keep ports 4173–4176 free. The script creates a temporary project, installs dependencies and checks the sequence 0 → 1 → 2 → 1 → 0 in ESM, React, Svelte and Vue.
 
-- Multi-file modules (`use` / routes by path)
-- Canonical **IR** consumed by React, Svelte and Vue emitters
-- Starters: [`templates/`](./templates/) (`cordlang init --template …`)
+```sh
+python3 -m pip install playwright
+python3 -m playwright install chromium
+bash tests/run_counter_browser.sh
+```
 
-### Docs
+</details>
 
-| Doc | What |
-|-----|------|
-| [docs/GUIDE.md](./docs/GUIDE.md) | **User guide + samples** |
-| [docs/CHEATSHEET.md](./docs/CHEATSHEET.md) | One-screen syntax |
-| [docs/EXAMPLES.md](./docs/EXAMPLES.md) | Catalog of examples |
-| [docs/AI.md](./docs/AI.md) | **For AI models** — what to write / avoid |
-| [docs/schema/attrs.json](./docs/schema/attrs.json) | Machine-readable attrs (LSP / IA) |
-| [docs/TEMPLATES.md](./docs/TEMPLATES.md) | Cord-native project templates |
-| [docs/LSP.md](./docs/LSP.md) | Editor / LSP mínimo |
-| [AGENTS.md](./AGENTS.md) | Coding-agent brief |
-| [docs/ROADMAP.md](./docs/ROADMAP.md) | Horizonte A/B + histórico |
-| [docs/PREVIEW.md](./docs/PREVIEW.md) | **ESM native preview** (`cordlang run`) |
-| [docs/RUNIX.md](./docs/RUNIX.md) | **Runix** — framework product vision (not this CLI) |
-| [docs/REACT.md](./docs/REACT.md) · [SVELTE.md](./docs/SVELTE.md) · [VUE.md](./docs/VUE.md) · [IR.md](./docs/IR.md) | Maps & IR |
+For small edits, try `cordlang ai context --mini`. This branch also accepts `h2=item.name bold` for `h2 "#{item.name}" bold`. [Compare the source and test a 100-product catalog](bench/compare/README.md).
 
-### AI / agents
+## Run your first project
 
-[![skills.sh](https://skills.sh/b/cordlang/cordlang)](https://skills.sh/cordlang/cordlang)
+Check [Releases](https://github.com/cordlang/cordlang/releases) for a build for your platform. If you have the CLI on your PATH, skip the build step. Keep the checkout for the templates.
 
-Cordlang is designed for **LLM-authored UI**.
+```sh
+git clone https://github.com/cordlang/cordlang.git
+cd cordlang
+```
 
-**AI setup in 10 seconds** (any agent that supports [skills](https://skills.sh)):
+**Linux / macOS** · C17 compiler and Make
 
-```bash
+```sh
+make
+export PATH="$PWD:$PATH"
+```
+
+**Windows** · PowerShell + MinGW GCC
+
+```powershell
+.\build.bat
+$env:Path = "$PWD;$env:Path"
+```
+
+From the repository root, create a project and open the [local preview](http://127.0.0.1:4173).
+
+```sh
+cordlang init demo --template counter
+cd demo
+cordlang check
+cordlang run
+```
+
+Edit `src/components/Counter.cord` and save. Try changing the increment from 1 to 2. Stop the server with Ctrl+C. For a larger example, try the [dashboard template](templates/dashboard/).
+
+### Export a project
+
+Inside `demo`, choose one target. The build check uses Node.js and npm.
+
+```sh
+cordlang run react --check
+```
+
+Replace `react` with `svelte` or `vue`. To explore the React build, run `cd dist/react` and `npm run dev`. Keep edits in `src/**/*.cord` because regeneration can replace files under `dist/`.
+
+## Working with an AI agent
+
+Agents can start with the [compact guide](docs/AI_CONTEXT.md) and [attribute schema](docs/schema/attrs.json). For agents with skills support, install the writing and repair instructions in your project.
+
+```sh
 npx skills add cordlang/cordlang -s write-cord -s fix-cord-check -y
 ```
 
-Global / specific agents: `npx skills add cordlang/cordlang -s write-cord -a cursor -a claude-code -g -y`
+> Add a reset button to the counter. Edit only .cord files. Run `cordlang check --json`, fix any errors, then verify that pressing + twice and Reset returns the counter to zero. Report what you tested.
 
-| Path | Role |
-|------|------|
-| [`docs/AI.md`](./docs/AI.md) | Hard rules (do / don't) for any model |
-| [`AGENTS.md`](./AGENTS.md) | Repo-wide coding-agent brief |
-| [`skills/write-cord/`](./skills/write-cord/) | **Canonical** portable skill (source for `npx skills`) |
-| [`.github/copilot-instructions.md`](./.github/copilot-instructions.md) | GitHub Copilot |
+Use `cordlang analyze` for optional heuristics. A clean diagnostic report still needs an interaction test. See the [agent workflow](docs/AI_WORKFLOW.md) and [editor setup](docs/LSP.md).
 
-Rule of thumb for models: **write `.cord`, not JSX**, then `cordlang run` (preview) or `cordlang run react|svelte|vue` (scaffold).
+## What works today
 
----
+The [1.0 language subset](docs/SPEC.md) is frozen. The [CLI and language server](docs/VERSIONING.md) are in alpha. Shared features include state, props, events, conditionals, lists, layouts, routes and context.
 
-## Quick start
+| Official target | Use it for |
+| --- | --- |
+| [ESM](docs/PREVIEW.md) | Local preview without Node.js. Partial forms and placeholder icons, motion and charts. |
+| [React](docs/REACT.md) | Vite project with JSX and React Router. |
+| [Svelte 5](docs/SVELTE.md) | Vite project with runes. Some binding and error boundary features are partial. |
+| [Vue 3](docs/VUE.md) | Single-file components, hash routing and partial form actions. |
 
-### Requirements
+**Experimental** · Solid, legacy HTML, email and HTML for external PDF conversion. Next.js and SvelteKit wrap a single-page app. Full server rendering and framework file routing are outside those wrappers. See the [support matrix](docs/BACKENDS.md).
 
-- **Windows** (primary): `gcc` (MinGW) for `build.bat`
-- Optional: Node.js + npm for `cordlang run react|svelte|vue` (Vite scaffold)
-- Linux/macOS: `make` or CMake (same sources)
+## Under the hood
 
-### Build the CLI
+The C compiler parses `.cord` into a syntax tree, then converts it into a [shared intermediate representation](docs/IR.md). Each target reads that representation. [Runix](docs/RUNIX.md) is a separate web framework for runtime, SEO and deployment.
 
-```bash
-# Windows
-build.bat
+[Syntax reference](docs/CHEATSHEET.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Authors](AUTHORS.md)
 
-# or
-make
-# or
-cmake -B build && cmake --build build
-```
-
-Produces `cordlang.exe` (Windows) or `cordlang`.
-
-### Create & run a project
-
-```bash
-cordlang init my-app
-cordlang init my-app --template counter   # counter | landing | dashboard | form-fetch | docs-shell
-cd my-app
-
-cordlang add ../path/to/pkg               # → src/vendor/<name>/
-cordlang --version
-
-cordlang run                 # ESM native preview at http://127.0.0.1:4173
-cordlang run --no-open       # same, without opening a browser
-cordlang run html            # legacy single-document HTML preview
-cordlang run react           # generate dist/react (Vite + React)
-cordlang run svelte          # generate dist/svelte (Vite + Svelte 5)
-cordlang run vue             # generate dist/vue (Vite + Vue 3)
-cordlang run react --check   # npm install if needed + vite build
-cordlang run react --watch   # rebuild on .cord changes
-```
-
-### Or start from a template
-
-```bash
-cordlang init demo --template counter
-cd demo
-cordlang run
-cordlang run react
-cordlang check
-cordlang symbols
-```
-
-### Compile a single file
-
-```bash
-cordlang compile examples/counter.cord --backend react
-cordlang compile examples/counter.cord --backend svelte
-cordlang compile examples/counter.cord --backend vue
-cordlang compile examples/counter.cord --backend esm
-cordlang compile examples/counter.cord --ir          # dump IR tree
-cordlang compile examples/counter.cord --check
-```
-
-### DX tooling
-
-```bash
-cordlang check [path]           # semantic diagnostics (file:line:col)
-cordlang fmt src/               # format .cord
-cordlang fmt --check src/
-cordlang symbols [entry]        # components, routes, layouts
-cordlang goto Counter [entry]   # definition path
-```
-
----
-
-## CLI reference
-
-| Command | Description |
-|---------|-------------|
-| `init [name]` | Scaffold `cordlang.json` + `src/` |
-| `run` / `run preview` | **Default:** ESM native dev server (JIT `.cord` → JS modules, no Node) |
-| `run --no-open` | Same ESM server without opening a browser |
-| `run html` | Legacy single-document HTML preview |
-| `run react` / `run svelte` / … | Full Vite scaffold under `dist/<backend>` |
-| `run <backend> --check` | Scaffold + `vite build` smoke |
-| `run <backend> --watch` | Rebuild on `.cord` change |
-| `build <backend>` | Compile entry only |
-| `check [path]` | Semantic checker |
-| `compile <file.cord>` | Emit to stdout (`--backend`, `-o`, `--ir`, `--ast`, `--tokens`, `--sourcemap`) |
-| `fmt [path]` / `fmt --check` | Formatter |
-| `symbols` / `goto <Name>` | Project symbols |
-
-Backends (tiers): see [`docs/BACKENDS.md`](./docs/BACKENDS.md) — **Official** `preview`/`esm`, `react`, `svelte`, `vue`; **Experimental** `solid`, `html`, `email`, `pdf`, `next`, `sveltekit`.  
-Preview details: [`docs/PREVIEW.md`](./docs/PREVIEW.md).
-
----
-
-## Project layout
-
-```
-cordlang/
-├── src/                 # Compiler (C, hexagonal)
-│   ├── domain/          # AST, IR, expr, diagnostics
-│   ├── application/     # services + ports
-│   └── adapters/        # CLI, lexer, parser, backends
-├── docs/
-│   ├── ROADMAP.md       # phases & next steps
-│   ├── ARCHITECTURE.md  # compiler internals
-│   ├── LANGUAGE.md      # design & syntax reference
-│   ├── PREVIEW.md       # ESM native preview (cordlang run)
-│   ├── REACT.md         # Cordlang ↔ React map
-│   ├── SVELTE.md        # Cordlang ↔ Svelte map
-│   └── IR.md            # IR pipeline
-├── examples/            # single-file samples
-├── templates/           # multi-file starters (init --template)
-├── editor/vscode/       # VS Code / Cursor extension
-├── tests/               # fixtures + golden + regression
-│   ├── fixtures/
-│   ├── golden/
-│   ├── regression/
-│   ├── run_tests.ps1
-│   ├── run_tests.sh
-│   └── run_template_check.ps1
-├── build.bat
-├── Makefile
-└── CMakeLists.txt
-```
-
-**Pipeline:**
-
-```
-.cord → Lexer → Parser → AST → IR → ESM preview | React | Svelte | Vue | HTML | …
-```
-
----
-
-## Tests
-
-```bash
-# Windows
-build.bat
-powershell -ExecutionPolicy Bypass -File tests\run_tests.ps1
-# Template: scaffold + vite build (react + svelte + vue)
-powershell -ExecutionPolicy Bypass -File tests\run_template_check.ps1
-# Backend tiers + compile smoke (Official)
-powershell -ExecutionPolicy Bypass -File tests\run_backend_parity.ps1
-
-# Update goldens after intentional codegen changes:
-powershell -ExecutionPolicy Bypass -File tests\run_tests.ps1 -UpdateGoldens
-
-# Unix
-make && ./tests/run_tests.sh
-./tests/run_template_check.sh   # needs Node.js / npm
-```
-
-CI (`.github/workflows/ci.yml`) runs goldens **and** `templates/counter` `--check` on Windows and Ubuntu. Extension CI: `.github/workflows/vscode-extension.yml`.
-
-**Releases (alpha/beta):** [`.github/workflows/release.yml`](./.github/workflows/release.yml) builds **Windows / Linux / macOS × x64 + ARM64** as native packages (`.exe`, `.deb`, `.rpm`, `.dmg`, plus `.tar.gz` / `.zip`) and `SHA256SUMS.txt`. Tag `v0.0.013-alpha.1` or Actions → Release → Run workflow. See [`docs/VERSIONING.md`](./docs/VERSIONING.md).
-
----
-
-## Documentation
-
-| Doc | Content |
-|------|---------|
-| [docs/ROADMAP.md](./docs/ROADMAP.md) | Phases A–F, IR, next sprint |
-| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Compiler internals (parser → IR → codegen) |
-| [docs/SPEC.md](./docs/SPEC.md) | Normative language specification (1.0) |
-| [docs/LANGUAGE.md](./docs/LANGUAGE.md) | Language design & syntax |
-| [docs/BACKENDS.md](./docs/BACKENDS.md) | Official / Experimental tiers |
-| [docs/REACT.md](./docs/REACT.md) | Mapping to React APIs |
-| [docs/SVELTE.md](./docs/SVELTE.md) | Mapping to Svelte 5 |
-| [docs/VUE.md](./docs/VUE.md) | Mapping to Vue 3 (Official) |
-| [docs/IR.md](./docs/IR.md) | Intermediate representation |
-
----
-
-## Architecture (hexagonal)
-
-```
-CLI (inbound)
-    → application services (init, compile, run, check, fmt, …)
-        → ports (backend, compiler, fs)
-            → adapters: lexer, parser, IR, backends (esm / react / svelte / vue / html)
-```
-
-Domain stays free of I/O. Backends consume the **canonical IR** (IR-2). Details: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
-
----
-
-## Contributing
-
-- **How to contribute:** [CONTRIBUTING.md](./CONTRIBUTING.md) (build, tests, PR rules)  
-- **Who made Cordlang:** [AUTHORS.md](./AUTHORS.md)  
-- Roadmap / issues ideas: [docs/ROADMAP.md](./docs/ROADMAP.md)
-
-```bash
-build.bat   # or: make
-powershell -ExecutionPolicy Bypass -File tests\run_tests.ps1
-```
-
-Prefer additive language features + IR mapping before backend-specific hacks. Keep goldens green.
-
----
-
-## License
-
-[Cordlang Attribution License 1.0](./LICENSE) — Copyright (c) 2026 [owellandry](https://github.com/owellandry) (shimonikg) and Cordlang contributors.
-
-Free to use, modify, distribute, sublicense, and sell, including in closed-source and commercial work. Keep the license with redistributed code and credit public uses with **"Built with Cordlang"** (linking to this repository when links are supported). No endorsement or logo rights are granted.
-
----
-
-## Next
-
-**Next:** residual LSP (rename/references) or Horizonte B (remote registry) — see [docs/ROADMAP.md](./docs/ROADMAP.md). No new backends.  
-**Official:** ESM preview / React / Svelte / Vue. **Experimental:** Solid, email, PDF, Next/Kit SPA wraps, legacy HTML. Tiers: [docs/BACKENDS.md](./docs/BACKENDS.md). Playground WASM (multi-file): [docs/PLAYGROUND.md](./docs/PLAYGROUND.md) (`playground/build_wasm.ps1`).
+**License** · [Cordlang Attribution License 1.0](LICENSE). See the license for redistribution terms and the required “Built with Cordlang” credit for public use.

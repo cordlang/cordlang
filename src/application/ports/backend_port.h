@@ -1,8 +1,8 @@
 #ifndef CORDLANG_BACKEND_PORT_H
 #define CORDLANG_BACKEND_PORT_H
 
-#include "domain/ast.h"
-#include "domain/ir.h"
+#include "domain/ast/ast.h"
+#include "domain/ir/ir.h"
 
 /*
  * Outbound port: compile Cordlang to a target framework.

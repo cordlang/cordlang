@@ -1,0 +1,54 @@
+<!-- ===== src/components/Badge.vue ===== -->
+<!-- cordlang: source=src/components/Badge.cord -->
+<script setup>
+import { computed } from 'vue';
+const { variant, amount, update } = defineProps({
+  variant: { },
+  amount: { },
+  update: { },
+});
+const doubled = computed(() => (amount * 2));
+</script>
+
+<template>
+<button class="btn" @click="() => update(amount + 1)">
+  {{ doubled }}
+</button>
+</template>
+
+<!-- ===== src/components/Parent.vue ===== -->
+<!-- cordlang: source=src/components/Parent.cord -->
+<script setup>
+import { ref, computed } from 'vue';
+  import Badge from './Badge.vue';
+const n = ref(1);
+const q = ref('');
+const found = computed(() => ((q) => (q.trim().includes("a")))(q.value));
+function setN(v) { n.value = typeof v === 'function' ? v(n.value) : v; }
+function setQ(v) { q.value = typeof v === 'function' ? v(q.value) : v; }
+</script>
+
+<template>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 panel">
+  <input v-model="q" name="q" required aria-label="Find" type="search" />
+  <Badge variant="dark" :amount="n" :update="setN" />
+  <template v-if="found">
+    <button class="btn" @click="() => setQ(&quot;&quot;)">
+      Reset
+    </button>
+  </template>
+</div>
+</template>
+
+<!-- ===== src/router.js ===== -->
+export const router = null;
+
+<!-- ===== src/App.vue ===== -->
+<!-- cordlang: source=src/app.cord -->
+<script setup>
+import Badge from './components/Badge.vue';
+</script>
+
+<template>
+  <Badge />
+</template>

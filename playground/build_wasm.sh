@@ -11,28 +11,28 @@ OUT_DIR="$ROOT/playground"
 mkdir -p "$OUT_DIR"
 
 SRCS=(
-  src/adapters/inbound/wasm_api.c
-  src/adapters/inbound/wasm_project.c
-  src/adapters/inbound/wasm_result.c
-  src/domain/ast.c
-  src/domain/diag.c
-  src/domain/interp.c
-  src/domain/interp_js.c
-  src/domain/interp_html.c
-  src/domain/ir.c
-  src/domain/ir_convert.c
-  src/domain/ir_convert_declarations.c
-  src/domain/ir_node.c
-  src/domain/ir_walk.c
-  src/domain/ir_dump.c
-  src/domain/ir_pass.c
-  src/domain/expr.c
-  src/domain/expr_lexer.c
-  src/domain/expr_parser.c
-  src/application/compile_service.c
-  src/application/check_service.c
-  src/application/check_collect.c
-  src/application/check_diagnostics.c
+  src/adapters/inbound/wasm/wasm_api.c
+  src/adapters/inbound/wasm/wasm_project.c
+  src/adapters/inbound/wasm/wasm_result.c
+  src/domain/ast/ast.c
+  src/domain/diagnostics/diag.c
+  src/domain/interpreter/interp.c
+  src/domain/interpreter/interp_js.c
+  src/domain/interpreter/interp_html.c
+  src/domain/ir/ir.c
+  src/domain/ir/ir_convert.c
+  src/domain/ir/ir_convert_declarations.c
+  src/domain/ir/ir_node.c
+  src/domain/ir/ir_walk.c
+  src/domain/ir/ir_dump.c
+  src/domain/ir/ir_pass.c
+  src/domain/expressions/expr.c
+  src/domain/expressions/expr_lexer.c
+  src/domain/expressions/expr_parser.c
+  src/application/compiler/compile_service.c
+  src/application/compiler/check_service.c
+  src/application/compiler/check_collect.c
+  src/application/compiler/check_diagnostics.c
   src/adapters/outbound/fs/fs.c
   src/adapters/outbound/fs/fs_memory.c
   src/adapters/outbound/fs/fs_path.c
@@ -40,7 +40,7 @@ SRCS=(
   src/adapters/outbound/fs/fs_walk.c
   src/adapters/outbound/process/process_spawn.c
   src/adapters/outbound/json/json_mini.c
-  src/adapters/outbound/html_escape.c
+  src/adapters/outbound/text/html_escape.c
   src/adapters/outbound/lexer/lexer.c
   src/adapters/outbound/lexer/lexer_tokens.c
   src/adapters/outbound/parser/parser.c
@@ -57,24 +57,25 @@ SRCS=(
   src/adapters/outbound/parser/parser_react_declarations.c
   src/adapters/outbound/parser/parser_react_effects.c
   src/adapters/outbound/parser/parser_react_resources.c
+  src/adapters/outbound/parser/parser_collection.c
   src/adapters/outbound/parser/parser_statement.c
   src/adapters/outbound/parser/parser_style_attrs.c
   src/adapters/outbound/compiler/compiler.c
   src/adapters/outbound/compiler/compiler_paths.c
   src/adapters/outbound/compiler/compiler_modules.c
   src/adapters/outbound/compiler/compiler_project.c
-  src/adapters/outbound/backends/registry.c
-  src/adapters/outbound/backends/preset_registry.c
-  src/adapters/outbound/backends/preset_packages.c
-  src/adapters/outbound/backends/preset_bridges.c
-  src/adapters/outbound/backends/source_attr.c
-  src/adapters/outbound/backends/source_attr_file.c
-  src/adapters/outbound/backends/cord_class.c
-  src/adapters/outbound/backends/cord_class_emit.c
-  src/adapters/outbound/backends/theme_css.c
-  src/adapters/outbound/backends/theme_css_core.c
-  src/adapters/outbound/backends/theme_css_shared.c
-  src/adapters/outbound/backends/theme_css_ir.c
+  src/adapters/outbound/backends/registry/registry.c
+  src/adapters/outbound/backends/presets/preset_registry.c
+  src/adapters/outbound/backends/presets/preset_packages.c
+  src/adapters/outbound/backends/presets/preset_bridges.c
+  src/adapters/outbound/backends/source_maps/source_attr.c
+  src/adapters/outbound/backends/source_maps/source_attr_file.c
+  src/adapters/outbound/backends/shared/cord_class.c
+  src/adapters/outbound/backends/shared/cord_class_emit.c
+  src/adapters/outbound/backends/shared/theme_css.c
+  src/adapters/outbound/backends/shared/theme_css_core.c
+  src/adapters/outbound/backends/shared/theme_css_shared.c
+  src/adapters/outbound/backends/shared/theme_css_ir.c
   src/adapters/outbound/fonts/font_cache.c
   src/adapters/outbound/fonts/font_download.c
   src/adapters/outbound/backends/react/react_backend.c
@@ -166,7 +167,7 @@ EMCC_FLAGS=(
   -sMODULARIZE=1
   -sEXPORT_ES6=1
   -sEXPORT_NAME=createCordlang
-  -sEXPORTED_FUNCTIONS=_cordlang_compile,_cordlang_compile_project,_cordlang_free,_cordlang_version,_malloc,_free
+  -sEXPORTED_FUNCTIONS=_cordlang_compile,_cordlang_compile_project,_cordlang_free,_cordlang_version,_cordlang_session,_cordlang_session_hits,_malloc,_free
   -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,stringToUTF8,lengthBytesUTF8,getValue,setValue
   -sALLOW_MEMORY_GROWTH=1
   -sSTACK_SIZE=262144

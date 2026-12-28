@@ -484,3 +484,11 @@ Ver `examples/phase_e_svelte.cord`, `examples/svelte_ctx_params.cord`,
 `examples/fetch_form.cord` y `my-app/src/**/*.cord`.
 
 Roadmap: [`docs/ROADMAP.md`](./ROADMAP.md) — Horizonte A3 + histórico Fase E.
+
+## Compact text extension
+
+`h2=item.name bold` expands to `h2 "#{item.name}" bold`. Nested each and if blocks retain their own else branches and loop scope.
+
+## Storefront integration
+
+The scaffold loads public/site.css when present. Class names, responsive columns, literal component variants, required inputs, ARIA and data attributes are emitted alongside reactive $derived expressions. [Example and test instructions](../bench/storefront/README.md).

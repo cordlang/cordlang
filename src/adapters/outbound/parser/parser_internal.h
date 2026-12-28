@@ -35,6 +35,8 @@ Node * parser_parse_react_decl(Parser *p);
 Node * parser_parse_render(Parser *p);
 Node * parser_parse_route(Parser *p);
 Node * parser_parse_snippet(Parser *p);
+Node *parser_table(Parser *p);
+Node *parser_search(Parser *p);
 Node * parser_parse_stmt(Parser *p);
 Node * parser_parse_store(Parser *p);
 Node * parser_parse_style_map(Parser *p);

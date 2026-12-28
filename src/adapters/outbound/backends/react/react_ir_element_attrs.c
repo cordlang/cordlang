@@ -10,6 +10,12 @@ int react_ir_gen_ir_component_element(StrBuf *sb, IrNode *node, int depth,
       IrNode *child = node->kids[i];
       if (!child) continue;
       if (child->kind == IR_ATTR && child->name) {
+        if (!strcmp(child->name, "variant") && child->value) {
+          char variant[512];
+          html_escape_to(variant, sizeof(variant), child->value);
+          react_ir_sb_appendf(sb, " variant=\"%s\"", variant);
+          continue;
+        }
         if (react_ir_is_style_attr_name(child->name) || react_ir_is_style_bool_name(child->name))
           continue;
         if (strcmp(child->name, "__file__") == 0) continue;

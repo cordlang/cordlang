@@ -1,0 +1,3 @@
+def Flags
+  col center center
+    p "Hello" muted bold bold muted

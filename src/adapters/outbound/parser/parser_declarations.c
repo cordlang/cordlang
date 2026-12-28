@@ -9,6 +9,43 @@ char *parser_parse_default_value(Parser *p) {
   return NULL;
 }
 
+/* Punctuation tokens have no text. Preserve the original expression and
+ * only drop comments outside quoted strings. */
+static char *computed_line(Parser *p) {
+  const char *begin = p->current.start;
+  const char *limit = p->lexer->source + p->lexer->source_len;
+  const char *end = begin;
+  int quoted = 0;
+  while (end < limit && *end != '\n') {
+    if (!quoted && (*end == '#' ||
+        (*end == '/' && end + 1 < limit && end[1] == '/'))) break;
+    if (*end == '"') quoted = !quoted;
+    else if (quoted && *end == '\\' && end + 1 < limit) end++;
+    end++;
+  }
+  while (begin < end && isspace((unsigned char)*begin)) begin++;
+  while (end > begin && isspace((unsigned char)end[-1])) end--;
+  int depth = 0;
+  while (parser_peek(p).type != TOKEN_NEWLINE && parser_peek(p).type != TOKEN_EOF &&
+         parser_peek(p).type != TOKEN_DEDENT && parser_peek(p).type != TOKEN_INDENT) {
+    Token t = parser_advance(p);
+    if (t.type == TOKEN_LPAREN) depth++;
+    if (t.type == TOKEN_RPAREN) depth--;
+    if (depth < 0) parser_fail(p, "Unexpected ) in computed", t.line, t.col);
+  }
+  if (depth || begin == end) {
+    parser_fail(p, "Expected balanced computed expression", p->current.line, p->current.col);
+    return NULL;
+  }
+  size_t n = (size_t)(end - begin);
+  char *result = malloc(n + 1);
+  if (result) {
+    memcpy(result, begin, n);
+    result[n] = 0;
+  }
+  return result;
+}
+
 Node *parser_parse_prop_node(Parser *p) {
   Token prop = parser_advance(p);
   Node *prop_node =
@@ -55,6 +92,8 @@ Node *parser_parse_def(Parser *p) {
   while (parser_peek(p).type == TOKEN_NEWLINE) parser_advance(p);
 
   if (parser_peek(p).type != TOKEN_INDENT) return def;
+  Node *outer_component = p->component;
+  p->component = def;
   parser_advance(p); /* INDENT */
 
   while (parser_peek(p).type != TOKEN_DEDENT && parser_peek(p).type != TOKEN_EOF) {
@@ -65,6 +104,20 @@ Node *parser_parse_def(Parser *p) {
       continue;
     }
 
+    if (parser_peek(p).type == TOKEN_AT) {
+      Token next = {0};
+      if (p->lexer->token_pos + 1 < p->lexer->tokens_len)
+        next = p->lexer->tokens[p->lexer->token_pos + 1];
+      Node *directive;
+      if (next.type == TOKEN_IDENTIFIER && next.len == 6 && !memcmp(next.start, "search", 6)) {
+        parser_advance(p);
+        directive = parser_search(p);
+      } else {
+        directive = parser_parse_stmt(p);
+      }
+      if (directive) node_add_child(def, directive);
+      continue;
+    }
     if (parser_peek(p).type != TOKEN_IDENTIFIER) {
       parser_advance(p);
       continue;
@@ -171,24 +224,9 @@ Node *parser_parse_def(Parser *p) {
         Node *computed =
             node_adopt(NODE_COMPUTED_DECL, parser_token_str(comp), comp.line, comp.col);
         if (parser_match(p, TOKEN_EQUALS)) {
-          /* Capture rest of line as expression */
-          char expr[512] = {0};
-          size_t elen = 0;
-          while (parser_peek(p).type != TOKEN_NEWLINE && parser_peek(p).type != TOKEN_EOF &&
-                 parser_peek(p).type != TOKEN_DEDENT && parser_peek(p).type != TOKEN_INDENT) {
-            Token t = parser_advance(p);
-            char *s = parser_token_str(t);
-            if (s) {
-              size_t slen = strlen(s);
-              if (elen + slen + 2 < sizeof(expr)) {
-                if (elen > 0) expr[elen++] = ' ';
-                memcpy(expr + elen, s, slen);
-                elen += slen;
-              }
-              free(s);
-            }
-          }
-          if (elen > 0) computed->value2 = strdup(expr);
+          computed->value2 = computed_line(p);
+        } else {
+          parser_fail(p, "Expected = after computed name", comp.line, comp.col);
         }
         node_add_child(def, computed);
       }
@@ -203,5 +241,6 @@ Node *parser_parse_def(Parser *p) {
   }
 
   if (parser_peek(p).type == TOKEN_DEDENT) parser_advance(p);
+  p->component = outer_component;
   return def;
 }

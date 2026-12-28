@@ -1,3 +1,4 @@
+#include "adapters/outbound/backends/shared/fetch_policy.h"
 #include "adapters/outbound/backends/svelte/svelte_backend_internal.h"
 
 void svelte_svelte_emit_module_state_ir(IrNode *def, StrBuf *script,
@@ -166,7 +167,15 @@ void svelte_svelte_emit_module_state_ir(IrNode *def, StrBuf *script,
     {
       const char *safe_url = url_href_is_safe(url) ? url : "/";
       char *esc = js_escape_dq_dup(safe_url);
-      svelte_sb_appendf(script, "    fetch(\"%s\")\n", esc ? esc : "/");
+      if (cord_fetch_policy(c)) {
+        svelte_sb_append(script, "    const controller = new AbortController();\n");
+        svelte_sb_appendf(script, "    %s(\"%s\", %s, %s, controller.signal)\n",
+            cord_fetch_loader(), esc ? esc : "/",
+            ir_attr(c, "cache") ? ir_attr(c, "cache") : "0",
+            ir_attr(c, "retries") ? ir_attr(c, "retries") : "0");
+      } else {
+        svelte_sb_appendf(script, "    fetch(\"%s\")\n", esc ? esc : "/");
+      }
       free(esc);
     }
     svelte_sb_append(script, "      .then((r) => {\n");
@@ -181,7 +190,10 @@ void svelte_svelte_emit_module_state_ir(IrNode *def, StrBuf *script,
     svelte_sb_appendf(script,
                "      .finally(() => { if (!cancelled) %sLoading = false; });\n",
                nm);
-    svelte_sb_append(script, "    return () => { cancelled = true; };\n");
+    if (cord_fetch_policy(c))
+      svelte_sb_append(script, "    return () => { cancelled = true; controller.abort(); };\n");
+    else
+      svelte_sb_append(script, "    return () => { cancelled = true; };\n");
     svelte_sb_append(script, "  });\n");
   }
 

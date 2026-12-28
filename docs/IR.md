@@ -8,10 +8,10 @@ Capas del compilador (hexagonal, ownership, cómo extender): [`ARCHITECTURE.md`]
 .cord source
     │
     ▼
-  Lexer → Parser → AST (domain/ast.h)
+  Lexer → Parser → AST (domain/ast/ast.h)
     │
     ▼
-  ir_from_ast()  →  IrProgram  (domain/ir.h)
+  ir_from_ast()  →  IrProgram  (domain/ir/ir.h)
     │
     ├── (optional IR passes — Phase H3, opt-in `--pass` / cordlang.json `passes`)
     ├── ir_dump()                 →  cordlang compile --ir
@@ -22,7 +22,7 @@ Capas del compilador (hexagonal, ownership, cómo extender): [`ARCHITECTURE.md`]
 
 ### IR passes (H3)
 
-In-tree transforms in `domain/ir_pass.{c,h}`. Example: `strip-debug` removes `debug` / `data-debug*` attrs.
+In-tree transforms in `domain/ir/ir_pass.{c,h}`. Example: `strip-debug` removes `debug` / `data-debug*` attrs.
 
 ```bash
 cordlang compile app.cord --backend react --pass strip-debug
@@ -47,7 +47,7 @@ Las APIs legacy `generate(Node*)` / `scaffold_from_ast` siguen existiendo y
 ## API
 
 ```c
-#include "domain/ir.h"
+#include "domain/ir/ir.h"
 
 IrProgram *ir_from_ast(Node *ast_root, const char *entry_file);
 void ir_free(IrProgram *p);
@@ -145,3 +145,11 @@ Attrs oficiales de superficie: [`schema/attrs.json`](./schema/attrs.json).
 ### A3 (paridad)
 - [ ] Checklist React/Svelte en `SVELTE.md` §15 mantenida al día  
 - [ ] Prop types en IR (`IR_ATTR type=…`) ignorados por emit JS (OK)
+
+## Conditional siblings and short text
+
+Use `ir_else_for(parent, index)` for an adjacent else. Walk nested if and for bodies through the child emitter to preserve sibling relationships. The short text spelling `h2=item.name` creates the same IR_INTERP as quoted interpolation.
+
+## Storefront integration
+
+Use --pass compact-flags to coalesce repeated true-valued bold, muted, center, between and sticky flags on lowercase elements. This opt-in pass keeps component props, custom attributes and events. It reduces emitted repetition without changing the authored source. [Example and test instructions](../bench/storefront/README.md).

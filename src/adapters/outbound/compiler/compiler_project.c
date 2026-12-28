@@ -22,15 +22,19 @@ CompileResult compiler_parse_project(const char *entry_path) {
 
   char *project_root = find_project_root(entry_path);
   VisitedSet visited = {0};
-  visited_add(&visited, entry_path);
+  char *canonical = path_make_abs(entry_path);
+  if (!canonical || cord_insert(&visited, canonical) < 0 ||
+      cord_insert(&visited, entry_path) < 0)
+    snprintf(errbuf, sizeof(errbuf), "out of memory indexing entry");
+  free(canonical);
 
-  if (resolve_uses_in_ast(result.ast->root, entry_path, &visited, errbuf,
+  if (errbuf[0] || resolve_uses_in_ast(result.ast->root, entry_path, &visited, errbuf,
                           sizeof(errbuf), project_root) != 0) {
     compiler_result_free(&result);
     result.ok = 0;
     result.ast = NULL;
     result.error = errbuf[0] ? errbuf : "module resolution failed";
-    visited_free(&visited);
+    cord_set_clear(&visited);
     free(project_root);
     return result;
   }
@@ -38,7 +42,7 @@ CompileResult compiler_parse_project(const char *entry_path) {
   /* Tag any component defs that live in the entry file itself */
   tag_components_in_root(result.ast->root, entry_path);
 
-  visited_free(&visited);
+  cord_set_clear(&visited);
   free(project_root);
   return result;
 }

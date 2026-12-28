@@ -95,7 +95,6 @@ void react_ir_scan_tree_deps_ir(IrNode *n, ReactUnit *u) {
     }
   }
   if (n->kind == IR_STATE) u->use_state = 1;
-  if (n->kind == IR_COMPUTED) u->use_memo = 1;
   if (n->kind == IR_EFFECT) {
     if (n->name && strcmp(n->name, "layoutEffect") == 0)
       u->use_layout_effect = 1;

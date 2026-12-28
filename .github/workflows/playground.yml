@@ -5,14 +5,14 @@ on:
     branches: [main, master]
     paths:
       - "playground/**"
-      - "src/adapters/inbound/wasm_api.c"
+      - "src/adapters/inbound/wasm/wasm_api.c"
       - "src/**"
       - ".github/workflows/playground.yml"
   pull_request:
     branches: [main, master]
     paths:
       - "playground/**"
-      - "src/adapters/inbound/wasm_api.c"
+      - "src/adapters/inbound/wasm/wasm_api.c"
       - "src/**"
       - ".github/workflows/playground.yml"
   workflow_dispatch:

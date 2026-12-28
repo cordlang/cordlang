@@ -1,0 +1,74 @@
+"""Exercise module resolution, large symbol tables and compact UI lowering."""
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+CLI = Path(__file__).resolve().parents[1] / ('cordlang.exe' if os.name == 'nt' else 'cordlang')
+CLI = Path(os.getenv("CORDLANG_TEST_CLI", CLI)).resolve()
+
+
+def run(source, *args, error=None):
+    entry.write_text(source, encoding='utf8')
+    result = subprocess.run([CLI, *args, entry.name], cwd=root, capture_output=True,
+                            encoding='utf8', timeout=30)
+    if error:
+        assert result.returncode and error in result.stderr + result.stdout, result
+    else:
+        assert not result.returncode, result
+    return result.stdout
+
+
+with tempfile.TemporaryDirectory() as folder:
+    root = Path(folder)
+    entry = root / 'app.cord'
+    for size in (255, 256, 257, 300, 1000):
+        defs = ''.join(f'def Item{i}\n  p "OK"\n' for i in range(size))
+        run(defs + f'def App\n  Item{size-1}\n', 'check')
+        run(defs + 'def Item1\n  p "dup"\n', 'check', error='duplicate component')
+    modules = root / 'parts'
+    modules.mkdir()
+    (modules / 'Shared.cord').write_text('def Shared\n  p "OK"\n')
+    for name in ('Left','Right'):
+        (modules / (name+'.cord')).write_text(f'use ./Shared\ndef {name}\n  Shared\n')
+    run('use parts/Left\nuse parts/Right\ndef App\n  Left\n  Right\n', 'check')
+    (modules / 'Cycle.cord').write_text('use ../app\ndef Cycle\n  p "OK"\n')
+    run('use parts/Cycle\ndef App\n  Cycle\n', 'check')
+    if os.name != 'nt':
+        deep = modules.joinpath(*(['d'] * 130))
+        deep.mkdir(parents=True)
+        (deep / 'Deep.cord').write_text('def Deep\n  p "OK"\n')
+        run('use parts/' + 'd/'*130 + 'Deep\ndef App\n  Deep\n', 'check')
+    for i in range(1000):
+        (modules / f'Card{i}.cord').write_text(f'def Card{i}\n  p "OK"\n')
+    for size in (128,129,1000):
+        uses = ''.join(f'use parts/Card{i}\n' for i in range(size))
+        run(uses + f'use parts/Card{size-1}\ndef App\n  Card{size-1}\n', 'check')
+    run(''.join(f'route /p{i} => App\n' for i in range(130)) +
+        'route /missing => Missing\ndef App\n  p "OK"\n', 'check', error='Missing')
+    shell = 'def App\n  state mail="",bad=0\n  form\n'
+    short = shell + '    @field mail "Correo" email required\n    @alert bad "Invalid"\n'
+    full = shell + ('    label "Correo"\n      input email bind=mail required\n'
+                    '    if bad\n      p "Invalid" role=alert\n')
+    for target in ('react','svelte','vue','esm'):
+        args = ('compile','--backend',target)
+        a, b = run(short,*args), run(full,*args)
+        assert a and a == b, (target, a, b)
+    run(shell + '    @field x "Y" typo\n', 'check', error='Unexpected UI')
+    run(shell + '    @status a.b "Y"\n', 'check', error='simple state')
+    run(shell + '    @field missing "Name"\n', 'check', error='writable state')
+    run(shell + '    @table item items id\n', 'check', error='Expected table columns')
+    run('def App\n  @search a a query name\n', 'check', error='distinct')
+    lead = 'def Products\n  props items\n  state q=""\n'
+    compact = lead + ('  @search visible items q name price\n  section.results\n'
+                      '    @table row visible id name "Name" price "Price"\n')
+    expanded = lead + ('  computed visible=(items||[]).filter(b=>(""+b.name+" "+b.price).toLowerCase().includes(q.trim().toLowerCase()))\n'
+                       '  section class=results\n    table\n      thead\n        tr\n'
+                       '          th "Name" scope=col\n          th "Price" scope=col\n'
+                       '      tbody\n        for row in visible key=row.id\n          tr\n'
+                       '            td=row.name\n            td=row.price\n')
+    for target in ('react','svelte','vue','esm'):
+        args = ('compile','--backend',target)
+        a, b = run(compact,*args), run(expanded,*args)
+        assert a == b and 'row.price' in a and 'scope' in a and 'scope={col}' not in a, (target,a,b)
+    print('PASS scale, duplicate detection and compact UI parity')

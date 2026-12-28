@@ -10,7 +10,7 @@ export default function ListDemo({ title = "Items" }) {
         <h1 className="text-2xl font-bold">
           {title}
         </h1>
-        {showHint && (
+        {!!(showHint) && (
           <>
             <p className="text-muted">
               {'Hint: click items'}

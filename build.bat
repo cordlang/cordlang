@@ -2,61 +2,61 @@
 echo Building Cordlang (hexagonal + native runtime)...
 gcc -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-function -Wno-format-truncation -g -std=c17 -D_POSIX_C_SOURCE=200809L -Isrc -o cordlang ^
   src/main.c ^
-  src/domain/ast.c ^
-  src/domain/diag.c ^
-  src/domain/interp.c ^
-  src/domain/interp_js.c ^
-  src/domain/interp_html.c ^
-  src/domain/ir.c ^
-  src/domain/ir_convert.c ^
-  src/domain/ir_convert_declarations.c ^
-  src/domain/ir_node.c ^
-  src/domain/ir_walk.c ^
-  src/domain/ir_dump.c ^
-  src/domain/ir_pass.c ^
-  src/domain/expr.c ^
-  src/domain/expr_lexer.c ^
-  src/domain/expr_parser.c ^
-  src/application/init_service.c ^
-  src/application/add_service.c ^
-  src/application/preset_service.c ^
-  src/application/compile_service.c ^
-  src/application/check_service.c ^
-  src/application/check_collect.c ^
-  src/application/check_diagnostics.c ^
-  src/application/analyze_service.c ^
-  src/application/symbols_service.c ^
-  src/application/symbols_text.c ^
-  src/application/symbols_locations.c ^
-  src/application/symbols_project.c ^
-  src/application/fmt_service.c ^
-  src/application/run_service.c ^
-  src/application/watch_service.c ^
-  src/application/preview_service.c ^
-  src/application/preview_context.c ^
-  src/application/preview_response.c ^
-  src/application/preview_module.c ^
-  src/application/preview_routes.c ^
-  src/application/preview_smoke.c ^
-  src/application/preview_build_esm.c ^
-  src/application/lsp_service.c ^
-  src/application/lsp_docs.c ^
-  src/application/lsp_json.c ^
-  src/application/lsp_diagnostics.c ^
-  src/application/lsp_symbols.c ^
-  src/application/lsp_references.c ^
-  src/application/lsp_rename.c ^
-  src/application/lsp_completion.c ^
-  src/application/lsp_formatting.c ^
-  src/application/lsp_hover.c ^
-  src/application/lsp_code_action.c ^
-  src/adapters/inbound/cli.c ^
-  src/adapters/inbound/cli_ai.c ^
-  src/adapters/inbound/cli_build.c ^
-  src/adapters/inbound/cli_check.c ^
-  src/adapters/inbound/cli_compile.c ^
-  src/adapters/inbound/cli_fmt.c ^
-  src/adapters/inbound/cli_usage.c ^
+  src/domain/ast/ast.c ^
+  src/domain/diagnostics/diag.c ^
+  src/domain/interpreter/interp.c ^
+  src/domain/interpreter/interp_js.c ^
+  src/domain/interpreter/interp_html.c ^
+  src/domain/ir/ir.c ^
+  src/domain/ir/ir_convert.c ^
+  src/domain/ir/ir_convert_declarations.c ^
+  src/domain/ir/ir_node.c ^
+  src/domain/ir/ir_walk.c ^
+  src/domain/ir/ir_dump.c ^
+  src/domain/ir/ir_pass.c ^
+  src/domain/expressions/expr.c ^
+  src/domain/expressions/expr_lexer.c ^
+  src/domain/expressions/expr_parser.c ^
+  src/application/project/init_service.c ^
+  src/application/project/add_service.c ^
+  src/application/project/preset_service.c ^
+  src/application/compiler/compile_service.c ^
+  src/application/compiler/check_service.c ^
+  src/application/compiler/check_collect.c ^
+  src/application/compiler/check_diagnostics.c ^
+  src/application/compiler/analyze_service.c ^
+  src/application/symbols/symbols_service.c ^
+  src/application/symbols/symbols_text.c ^
+  src/application/symbols/symbols_locations.c ^
+  src/application/symbols/symbols_project.c ^
+  src/application/compiler/fmt_service.c ^
+  src/application/project/run_service.c ^
+  src/application/project/watch_service.c ^
+  src/application/preview/preview_service.c ^
+  src/application/preview/preview_context.c ^
+  src/application/preview/preview_response.c ^
+  src/application/preview/preview_module.c ^
+  src/application/preview/preview_routes.c ^
+  src/application/preview/preview_smoke.c ^
+  src/application/preview/preview_build_esm.c ^
+  src/application/lsp/lsp_service.c ^
+  src/application/lsp/lsp_docs.c ^
+  src/application/lsp/lsp_json.c ^
+  src/application/lsp/lsp_diagnostics.c ^
+  src/application/lsp/lsp_symbols.c ^
+  src/application/lsp/lsp_references.c ^
+  src/application/lsp/lsp_rename.c ^
+  src/application/lsp/lsp_completion.c ^
+  src/application/lsp/lsp_formatting.c ^
+  src/application/lsp/lsp_hover.c ^
+  src/application/lsp/lsp_code_action.c ^
+  src/adapters/inbound/cli/cli.c ^
+  src/adapters/inbound/cli/cli_ai.c ^
+  src/adapters/inbound/cli/cli_build.c ^
+  src/adapters/inbound/cli/cli_check.c ^
+  src/adapters/inbound/cli/cli_compile.c ^
+  src/adapters/inbound/cli/cli_fmt.c ^
+  src/adapters/inbound/cli/cli_usage.c ^
   src/adapters/outbound/fs/fs.c ^
   src/adapters/outbound/fs/fs_memory.c ^
   src/adapters/outbound/fs/fs_path.c ^
@@ -64,7 +64,7 @@ gcc -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-function -Wno-format
   src/adapters/outbound/fs/fs_walk.c ^
   src/adapters/outbound/process/process_spawn.c ^
   src/adapters/outbound/json/json_mini.c ^
-  src/adapters/outbound/html_escape.c ^
+  src/adapters/outbound/text/html_escape.c ^
   src/adapters/outbound/lexer/lexer.c ^
   src/adapters/outbound/lexer/lexer_tokens.c ^
   src/adapters/outbound/parser/parser.c ^
@@ -81,24 +81,25 @@ gcc -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-function -Wno-format
   src/adapters/outbound/parser/parser_react_declarations.c ^
   src/adapters/outbound/parser/parser_react_effects.c ^
   src/adapters/outbound/parser/parser_react_resources.c ^
+  src/adapters/outbound/parser/parser_collection.c ^
   src/adapters/outbound/parser/parser_statement.c ^
   src/adapters/outbound/parser/parser_style_attrs.c ^
   src/adapters/outbound/compiler/compiler.c ^
   src/adapters/outbound/compiler/compiler_paths.c ^
   src/adapters/outbound/compiler/compiler_modules.c ^
   src/adapters/outbound/compiler/compiler_project.c ^
-  src/adapters/outbound/backends/registry.c ^
-  src/adapters/outbound/backends/preset_registry.c ^
-  src/adapters/outbound/backends/preset_packages.c ^
-  src/adapters/outbound/backends/preset_bridges.c ^
-  src/adapters/outbound/backends/source_attr.c ^
-  src/adapters/outbound/backends/source_attr_file.c ^
-  src/adapters/outbound/backends/cord_class.c ^
-  src/adapters/outbound/backends/cord_class_emit.c ^
-  src/adapters/outbound/backends/theme_css.c ^
-  src/adapters/outbound/backends/theme_css_core.c ^
-  src/adapters/outbound/backends/theme_css_shared.c ^
-  src/adapters/outbound/backends/theme_css_ir.c ^
+  src/adapters/outbound/backends/registry/registry.c ^
+  src/adapters/outbound/backends/presets/preset_registry.c ^
+  src/adapters/outbound/backends/presets/preset_packages.c ^
+  src/adapters/outbound/backends/presets/preset_bridges.c ^
+  src/adapters/outbound/backends/source_maps/source_attr.c ^
+  src/adapters/outbound/backends/source_maps/source_attr_file.c ^
+  src/adapters/outbound/backends/shared/cord_class.c ^
+  src/adapters/outbound/backends/shared/cord_class_emit.c ^
+  src/adapters/outbound/backends/shared/theme_css.c ^
+  src/adapters/outbound/backends/shared/theme_css_core.c ^
+  src/adapters/outbound/backends/shared/theme_css_shared.c ^
+  src/adapters/outbound/backends/shared/theme_css_ir.c ^
   src/adapters/outbound/fonts/font_cache.c ^
   src/adapters/outbound/fonts/font_download.c ^
   src/adapters/outbound/backends/react/react_backend.c ^

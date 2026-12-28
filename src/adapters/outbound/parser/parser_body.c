@@ -19,13 +19,61 @@ Node *parser_parse_body(Parser *p) {
   return NULL;
 }
 
+/* tag=path is the short spelling of tag "#{path}". Use the same AST. */
+static int is_text_path(const char *s) {
+  int first = 1;
+  if (!s) return 0;
+  for (; *s; s++) {
+    unsigned char c = (unsigned char)*s;
+    if (c == '.' && !first) {
+      first = 1;
+    } else if (isalpha(c) || c == '_' || (!first && isdigit(c))) {
+      first = 0;
+    } else {
+      return 0;
+    }
+  }
+  return !first;
+}
+
 Node *parser_parse_element(Parser *p) {
   if (parser_peek(p).type != TOKEN_IDENTIFIER) return NULL;
 
   Token tag_tok = parser_advance(p);
   char *tag_name = parser_token_str(tag_tok);
+  /* A static class on a native container. Leave dotted component names alone. */
+  char *dot = strchr(tag_name, '.');
+  if (dot && dot[1] && !strchr(dot + 1, '.')) {
+    *dot = 0;
+    if (strcmp(tag_name, "div") && strcmp(tag_name, "section") &&
+        strcmp(tag_name, "main") && strcmp(tag_name, "article") &&
+        strcmp(tag_name, "grid") && strcmp(tag_name, "row") && strcmp(tag_name, "col")) {
+      *dot = '.';
+      dot = NULL;
+    }
+  } else dot = NULL;
   Node *element = node_adopt(NODE_ELEMENT, tag_name, tag_tok.line, tag_tok.col);
+  if (dot) {
+    Node *attr = node_create(NODE_ATTR, "class", tag_tok.line, tag_tok.col);
+    attr->value2 = strdup(dot + 1);
+    node_add_child(element, attr);
+  }
 
+  if (parser_match(p, TOKEN_EQUALS)) {
+    Token t = parser_peek(p);
+    char *path = t.type == TOKEN_IDENTIFIER ? parser_token_str(parser_advance(p)) : NULL;
+    Token next = parser_peek(p);
+    int attr = next.type == TOKEN_IDENTIFIER && next.len &&
+               (isalpha((unsigned char)next.start[0]) || next.start[0] == '_');
+    if (!is_text_path(path) || (!attr && next.type != TOKEN_AT &&
+        next.type != TOKEN_NEWLINE && next.type != TOKEN_EOF &&
+        next.type != TOKEN_DEDENT)) {
+      parser_fail(p, "Expected a name or dotted path after tag=", t.line, t.col);
+      free(path);
+    } else {
+      node_add_child(element, node_adopt(NODE_INTERPOLATION, path, t.line, t.col));
+    }
+  }
   parser_parse_attrs(p, element);
 
   if (parser_peek(p).type == TOKEN_NEWLINE) {

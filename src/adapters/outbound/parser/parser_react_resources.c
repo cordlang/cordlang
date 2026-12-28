@@ -37,6 +37,31 @@ if (strcmp(kw, "fetch") == 0 || strcmp(kw, "load") == 0) {
         fd->value2 = parser_capture_expr_line(p);
       }
     }
+    while (parser_peek(p).type == TOKEN_IDENTIFIER) {
+      Token key = parser_advance(p);
+      char *name = parser_token_str(key);
+      int limit = !strcmp(name, "cache") ? 86400 : !strcmp(name, "retries") ? 3 : -1;
+      if (limit < 0 || !parser_match(p, TOKEN_EQUALS) ||
+          parser_peek(p).type != TOKEN_NUMBER) {
+        parser_fail(p, "Expected cache=seconds or retries=count", key.line, key.col);
+        free(name);
+        break;
+      }
+      char *value = parser_token_str(parser_advance(p));
+      if (!*value || strspn(value, "0123456789") != strlen(value) ||
+          (value[0] == '0' && value[1]) || strtol(value, NULL, 10) > limit) {
+        parser_fail(p, "Use cache=0..86400 and retries=0..3", key.line, key.col);
+        free(name);
+        free(value);
+        break;
+      }
+      for (size_t i = 0; i < fd->children_len; i++)
+        if (!strcmp(fd->children[i]->value, name))
+          parser_fail(p, "Duplicate fetch option", key.line, key.col);
+      Node *attr = node_adopt(NODE_ATTR, name, key.line, key.col);
+      attr->value2 = value;
+      node_add_child(fd, attr);
+    }
     while (parser_peek(p).type == TOKEN_NEWLINE) parser_advance(p);
     return fd;
   }

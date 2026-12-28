@@ -1,5 +1,5 @@
 #include "adapters/outbound/backends/solid/solid_backend.h"
-#include "domain/ir.h"
+#include "domain/ir/ir.h"
 #include <stdlib.h>
 #include <string.h>
 

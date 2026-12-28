@@ -8,7 +8,8 @@ Lexer *lexer_create(const char *source, size_t source_len) {
   lexer->line = 1;
   lexer->col = 1;
   lexer->token_pos = 0;
-  lexer->tokens_cap = 4096;
+  /* Small leaf modules grow on demand; cap the initial allocation. */
+  lexer->tokens_cap = source_len >= 16384 ? 4096 : 32 + source_len / 4;
   lexer->tokens = calloc(lexer->tokens_cap, sizeof(Token));
   lexer->indent_cap = 64;
   lexer->indent_stack = calloc(lexer->indent_cap, sizeof(int));
@@ -148,7 +149,7 @@ void lexer_tokenize(Lexer *lexer) {
         lexer_advance_char(lexer);
         lexer_emit_token(lexer, TOKEN_ARROW, NULL, 0);
       } else {
-        lexer_emit_token(lexer, TOKEN_EQUALS, NULL, 0);
+        lexer_emit_token(lexer, TOKEN_EQUALS, lexer->source + lexer->pos, 0);
       }
       continue;
     }

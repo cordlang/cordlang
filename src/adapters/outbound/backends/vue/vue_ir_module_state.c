@@ -1,4 +1,45 @@
+#include "adapters/outbound/backends/shared/fetch_policy.h"
 #include "adapters/outbound/backends/vue/vue_ir_internal.h"
+
+/* Bind only the referenced refs inside a derived expression. This leaves
+ * property names, strings and arrow-function parameters untouched. */
+static void vue_emit_computed(StrBuf *out, IrNode *def, IrNode *computed) {
+  const char *expr = computed->value ? computed->value : "null";
+  StrBuf names, values;
+  vue_sb_init(&names);
+  vue_sb_init(&values);
+  for (size_t i = 0; i < def->n_kids; i++) {
+    IrNode *group = def->kids[i];
+    int many = group->kind == IR_STATE && group->n_kids;
+    for (size_t j = 0; j < (many ? group->n_kids : 1); j++) {
+      IrNode *n = many ? group->kids[j] : group;
+      if (n == computed || !n->name || (n->kind != IR_STATE &&
+          n->kind != IR_COMPUTED && n->kind != IR_FETCH)) continue;
+      const char *suffixes[] = {"", "Loading", "Error"};
+      for (int k = 0; k < (n->kind == IR_FETCH ? 3 : 1); k++) {
+        char key[256];
+        int len = snprintf(key, sizeof(key), "%s%s", n->name, suffixes[k]);
+        if (len <= 0 || (size_t)len >= sizeof(key)) continue;
+        const char *hit = expr;
+        while ((hit = strstr(hit, key))) {
+          if ((hit == expr || (!isalnum((unsigned char)hit[-1]) &&
+              hit[-1] != '_' && hit[-1] != '.')) &&
+              !isalnum((unsigned char)hit[len]) && hit[len] != '_') break;
+          hit += len;
+        }
+        if (!hit) continue;
+        vue_sb_appendf(&names, "%s%s", names.len ? ", " : "", key);
+        vue_sb_appendf(&values, "%s%s.value", values.len ? ", " : "", key);
+      }
+    }
+  }
+  vue_sb_appendf(out, "const %s = computed(() => ", computed->name);
+  if (names.len) vue_sb_appendf(out, "((%s) => (%s))(%s)", names.buf, expr, values.buf);
+  else vue_sb_appendf(out, "(%s)", expr);
+  vue_sb_append(out, ");\n");
+  free(names.buf);
+  free(values.buf);
+}
 
 void vue_vue_emit_module_state_ir(IrNode *def, StrBuf *script,
                                      const VuModuleNeeds *needs,
@@ -12,8 +53,7 @@ void vue_vue_emit_module_state_ir(IrNode *def, StrBuf *script,
   for (size_t i = 0; i < def->n_kids; i++) {
     IrNode *c = def->kids[i];
     if (c->kind == IR_COMPUTED && c->name) {
-      vue_sb_appendf(script, "const %s = computed(() => (%s));\n", c->name,
-                 c->value ? c->value : "null");
+      vue_emit_computed(script, def, c);
     }
   }
 
@@ -149,16 +189,25 @@ void vue_vue_emit_module_state_ir(IrNode *def, StrBuf *script,
     const char *nm = c->name;
     const char *url = c->value ? c->value : "/";
     vue_sb_appendf(script, "const %s = ref(null);\n", nm);
-    vue_sb_appendf(script, "  let %sError = $state(null);\n", nm);
-    vue_sb_appendf(script, "  let %sLoading = $state(true);\n", nm);
-    vue_sb_append(script, "watchEffect(() => {\n");
+    vue_sb_appendf(script, "const %sError = ref(null);\n", nm);
+    vue_sb_appendf(script, "const %sLoading = ref(true);\n", nm);
+    vue_sb_append(script, "watchEffect((onCleanup) => {\n");
     vue_sb_append(script, "    let cancelled = false;\n");
+    vue_sb_append(script, "    const controller = new AbortController();\n");
+    vue_sb_append(script, "    onCleanup(() => { cancelled = true; controller.abort(); });\n");
     vue_sb_appendf(script, "    %sLoading.value = true;\n", nm);
     vue_sb_appendf(script, "    %sError.value = null;\n", nm);
     {
       const char *safe_url = url_href_is_safe(url) ? url : "/";
       char *esc = js_escape_dq_dup(safe_url);
-      vue_sb_appendf(script, "    fetch(\"%s\")\n", esc ? esc : "/");
+      if (cord_fetch_policy(c)) {
+        vue_sb_appendf(script, "    %s(\"%s\", %s, %s, controller.signal)\n",
+            cord_fetch_loader(), esc ? esc : "/",
+            ir_attr(c, "cache") ? ir_attr(c, "cache") : "0",
+            ir_attr(c, "retries") ? ir_attr(c, "retries") : "0");
+      } else {
+        vue_sb_appendf(script, "    fetch(\"%s\", { signal: controller.signal })\n", esc ? esc : "/");
+      }
       free(esc);
     }
     vue_sb_append(script, "      .then((r) => {\n");
@@ -173,7 +222,6 @@ void vue_vue_emit_module_state_ir(IrNode *def, StrBuf *script,
     vue_sb_appendf(script,
                "      .finally(() => { if (!cancelled) %sLoading.value = false; });\n",
                nm);
-    vue_sb_append(script, "    return () => { cancelled = true; };\n");
     vue_sb_append(script, "  });\n");
   }
 

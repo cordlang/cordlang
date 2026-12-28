@@ -569,6 +569,7 @@
       try {
         const { default: createCordlang } = await import("./cordlang.js");
         Module = await createCordlang();
+        Module._cordlang_session?.(1);
         compileProjectFn = Module.cwrap("cordlang_compile_project", "number", [
           "string",
           "string",

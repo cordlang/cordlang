@@ -2,10 +2,9 @@
 <!-- cordlang: source=src/components/Greeter.cord -->
 <script setup>
 import { ref } from 'vue';
-const props = defineProps({
+const { userName } = defineProps({
   userName: { default: 'friend' },
 });
-const userName = props.userName;
 const visits = ref(1);
 function setVisits(v) { visits.value = typeof v === 'function' ? v(visits.value) : v; }
 </script>

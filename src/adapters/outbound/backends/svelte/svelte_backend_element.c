@@ -66,6 +66,12 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
     int has_kids = 0;
     for (size_t i = 0; i < node->n_kids; i++) {
       IrNode *c = node->kids[i];
+      if (c->kind == IR_ATTR && c->name && !strcmp(c->name, "variant") && c->value) {
+        char variant[512];
+        html_escape_to(variant, sizeof(variant), c->value);
+        svelte_sb_appendf(sb, " variant=\"%s\"", variant);
+        continue;
+      }
       if (c->kind == IR_ATTR && c->name && !svelte_is_style_attr(c->name) &&
           !(c->name[0] == '_' && c->name[1] == '_')) {
         svelte_sb_appendf(sb, " %s=", c->name);
@@ -135,7 +141,27 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
     IrNode *c = node->kids[i];
     if (c->kind != IR_ATTR || !c->name) continue;
     if (c->name[0] == '_' && c->name[1] == '_') continue;
+    if (!strcmp(c->name, "required") || !strcmp(c->name, "disabled") ||
+        !strcmp(c->name, "readonly")) {
+      if (svelte_attr_is_true(c)) svelte_sb_appendf(sb, " %s", c->name);
+      continue;
+    }
+    if (!strncmp(c->name, "aria-", 5) || !strncmp(c->name, "data-", 5) ||
+        !strcmp(c->name, "scope") || !strcmp(c->name, "role") || !strcmp(c->name, "autocomplete") ||
+        !strcmp(c->name, "minlength") || !strcmp(c->name, "maxlength") ||
+        !strcmp(c->name, "tabindex") || !strcmp(c->name, "pattern")) {
+      char escaped[1024];
+      html_escape_to(escaped, sizeof(escaped), c->value ? c->value : "");
+      svelte_sb_appendf(sb, " %s=\"%s\"", c->name, escaped);
+      continue;
+    }
     if (svelte_is_style_attr(c->name)) continue;
+    if (strcmp(tag, "a") == 0 && !strcmp(c->name, "href") && c->value) {
+      char url[2048];
+      html_escape_to(url, sizeof(url), url_href_is_safe(c->value) ? c->value : "#");
+      svelte_sb_appendf(sb, " href=\"%s\"", url);
+      continue;
+    }
     if (strcmp(c->name, "to") == 0 || strcmp(c->name, "href") == 0) continue;
     /* bool class flags already in class= */
     if (svelte_attr_is_true(c) &&
@@ -244,6 +270,8 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
     IrNode *c = node->kids[i];
     if (c->kind == IR_ATTR && c->name && svelte_attr_is_true(c)) {
       const char *v = c->name;
+      if (!strncmp(v, "aria-", 5) || !strncmp(v, "data-", 5) ||
+          !strcmp(v, "readonly")) continue;
       if (strcmp(v, "between") && strcmp(v, "center") && strcmp(v, "bold") &&
           strcmp(v, "muted") && strcmp(v, "sticky") && strcmp(v, "primary") &&
           strcmp(v, "outline") && strcmp(v, "ghost") && strcmp(v, "required") &&

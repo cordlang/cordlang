@@ -39,10 +39,9 @@
 <!-- ===== src/pages/ProductPage.vue ===== -->
 <!-- cordlang: source=src/pages/ProductPage.cord -->
 <script setup>
-const props = defineProps({
+const { id } = defineProps({
   id: { },
 });
-const id = props.id;
 </script>
 
 <template>

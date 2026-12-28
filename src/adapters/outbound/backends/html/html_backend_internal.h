@@ -1,11 +1,11 @@
 #ifndef CORDLANG_HTML_BACKEND_INTERNAL_H
 #define CORDLANG_HTML_BACKEND_INTERNAL_H
 #include "adapters/outbound/backends/html/html_backend.h"
-#include "adapters/outbound/backends/ir_walk.h"
-#include "adapters/outbound/backends/theme_css.h"
+#include "adapters/outbound/backends/shared/ir_walk.h"
+#include "adapters/outbound/backends/shared/theme_css.h"
 #include "application/ports/fs_port.h"
-#include "domain/interp.h"
-#include "domain/ir.h"
+#include "domain/interpreter/interp.h"
+#include "domain/ir/ir.h"
 #include <ctype.h>
 #include <stdarg.h>
 #include <stddef.h>

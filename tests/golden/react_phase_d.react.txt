@@ -42,7 +42,7 @@ export default function PhaseDDemo({  }) {
         <button className="btn" onClick={() => setCount(count + 1)}>
           {'+'}
         </button>
-        {saving && (
+        {!!(saving) && (
           <>
             <p>
               {'pending'}

@@ -1,0 +1,116 @@
+// ===== src/components/Catalog.jsx =====
+/* cordlang: source=src/components/Catalog.cord */
+import { useState, useEffect, Fragment } from 'react';
+
+export default function Catalog({  }) {
+  const [open, setOpen] = useState(true);
+  const [notice, setNotice] = useState(0);
+  const [chosen, setChosen] = useState("");
+  const [products, setProducts] = useState(null);
+  const [productsError, setProductsError] = useState(null);
+  const [productsLoading, setProductsLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    setProductsLoading(true);
+    setProductsError(null);
+    fetch("/api/products.json")
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
+      .then((data) => { if (!cancelled) setProducts(data); })
+      .catch((err) => { if (!cancelled) setProductsError(err); })
+      .finally(() => { if (!cancelled) setProductsLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+  return (
+    <>
+      <div className="flex flex-col gap-16 p-24">
+        <h1 className="font-bold">
+          {'Catalog'}
+        </h1>
+        <button className="btn" onClick={() => setOpen(!open)}>
+          {'Toggle'}
+        </button>
+        {!!(notice) && (
+          <>
+            <p>
+              {'Offer'}
+            </p>
+          </>
+        )}
+        {open ? (
+          <>
+            {!!(productsLoading) && (
+              <>
+                <p>
+                  {'Loading'}
+                </p>
+              </>
+            )}
+            {!!(productsError) && (
+              <>
+                <p>
+                  {'Try again'}
+                </p>
+              </>
+            )}
+            {!!(products) && (
+              <>
+                {(products || []).map((item, idx) => (
+                  <Fragment key={item.id}>
+                    {item.active ? (
+                      <>
+                        <div className="card p-16">
+                          <h2 className="font-bold">
+                            {item.name}
+                          </h2>
+                          <p>
+                            {item.description}
+                          </p>
+                          <span className="text-muted">
+                            {item.price}
+                          </span>
+                          <button className="btn" onClick={() => setChosen(item.name)}>
+                            {'Choose'}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          {'Unavailable'}
+                        </p>
+                      </>
+                    )}
+                  </Fragment>
+                ))}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <p>
+              {'Closed'}
+            </p>
+          </>
+        )}
+        {!!(chosen) && (
+          <>
+            <h3>
+              {chosen}
+            </h3>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ===== src/App.jsx =====
+/* cordlang: source=src/app.cord */
+import Catalog from './components/Catalog';
+
+export default function App() {
+  return <Catalog />;
+}

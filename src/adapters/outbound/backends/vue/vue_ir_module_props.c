@@ -18,8 +18,9 @@ void vue_vue_emit_module_props_ir(VueUnit *u, IrNode *def,
   if (has_props || params_decl) {
     PropsEmitCtx pctx;
     memset(&pctx, 0, sizeof(pctx));
-    pctx.script = script;
-    vue_sb_append(script, "const props = defineProps({\n");
+    StrBuf fields;
+    vue_sb_init(&fields);
+    pctx.script = &fields;
     vue_foreach_prop(def, vue_props_emit_one, &pctx);
     if (params_decl && params_decl->value) {
       const char *p = params_decl->value;
@@ -37,17 +38,20 @@ void vue_vue_emit_module_props_ir(VueUnit *u, IrNode *def,
           if (strcmp(pctx.prop_names[k], name) == 0) dup = 1;
         }
         if (!dup) {
-          vue_foreach_prop(def, vue_props_collect_name, &pctx);
-          vue_sb_appendf(script, "  %s: {},\n", name);
+          vue_sb_appendf(&fields, "  %s: {},\n", name);
           vue_props_collect_name(name, NULL, &pctx);
         }
       }
     }
-    vue_sb_append(script, "});\n");
-    /* expose prop names as locals for template ergonomics */
+    /* Vue 3.5 rewrites destructured defineProps reads reactively. */
+    vue_sb_append(script, "const { ");
     for (int k = 0; k < pctx.n_prop_names; k++) {
-      vue_sb_appendf(script, "const %s = props.%s;\n", pctx.prop_names[k],
-                 pctx.prop_names[k]);
+      if (k) vue_sb_append(script, ", ");
+      vue_sb_append(script, pctx.prop_names[k]);
     }
+    vue_sb_append(script, " } = defineProps({\n");
+    vue_sb_append(script, fields.buf ? fields.buf : "");
+    vue_sb_append(script, "});\n");
+    free(fields.buf);
   }
 }
