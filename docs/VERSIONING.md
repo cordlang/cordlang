@@ -5,7 +5,7 @@
 | Superficie | Qué significa | Hoy |
 |------------|---------------|-----|
 | **Lenguaje** | Sintaxis + semántica del subset estable (SPEC) | **1.0** documentado en [`SPEC.md`](./SPEC.md) |
-| **CLI / tooling** | Binario `cordlang`, LSP `serverInfo`, flags | Semver del CLI — hoy **0.0.x (alpha)** en [`src/domain/version.h`](../src/domain/version.h) |
+| **CLI / tooling** | Binario `cordlang`, LSP `serverInfo`, flags | Semver del CLI — hoy **0.0.x (alpha)** en [`src/domain/meta/version.h`](../src/domain/meta/version.h) |
 
 El freeze del **lenguaje 1.0** no implica que el CLI deje de evolucionar (nuevos backends, flags DX, LSP). Al revés: backends y tooling pueden subir minor/patch sin romper el subset 1.0.
 

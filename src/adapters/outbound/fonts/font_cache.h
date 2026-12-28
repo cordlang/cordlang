@@ -1,8 +1,8 @@
 #ifndef CORDLANG_FONT_CACHE_H
 #define CORDLANG_FONT_CACHE_H
 
-#include "domain/ast.h"
-#include "domain/ir.h"
+#include "domain/ast/ast.h"
+#include "domain/ir/ir.h"
 #include <stddef.h>
 
 /*

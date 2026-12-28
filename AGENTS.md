@@ -89,10 +89,12 @@ tests/run_backend_parity.ps1
 
 | Path | Role |
 |------|------|
-| `src/domain/` | AST, IR, expr, diag |
-| `src/application/` | CLI services |
-| `src/adapters/.../backends/` | react / svelte / html / **esm** / vue / solid / … |
-| `docs/` | Human + AI docs ([PREVIEW.md](./docs/PREVIEW.md) for ESM run) |
+| `src/domain/{ast,diagnostics,expressions,interpreter,ir,meta}/` | Language model and pure transformations |
+| `src/application/{compiler,project,symbols,lsp,preview}/` | Focused use-case modules; `ports/` defines adapter contracts |
+| `src/adapters/inbound/{cli,wasm}/` | CLI and browser/WASM entry points |
+| `src/adapters/outbound/{lexer,parser,compiler,fs,json,process,runtime,fonts,term,text}/` | Platform and source-ingestion adapters |
+| `src/adapters/outbound/backends/` | One folder per target plus isolated shared, registry, preset and source-map modules |
+| `docs/` | Human + AI docs, including [`ARCHITECTURE.md`](./docs/ARCHITECTURE.md) |
 | `examples/` | Single-file samples |
 | `templates/` | Multi-file starters (`init --template`) |
 | `editor/vscode/` | VS Code / Cursor extension |

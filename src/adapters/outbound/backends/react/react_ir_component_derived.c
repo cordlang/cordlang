@@ -1,4 +1,4 @@
-#include "adapters/outbound/backends/fetch_policy.h"
+#include "adapters/outbound/backends/shared/fetch_policy.h"
 #include "adapters/outbound/backends/react/react_ir_internal.h"
 
 void react_ir_gen_component_derived_hooks_ir(StrBuf *sb, IrNode *def, GenCtx *ctx) {

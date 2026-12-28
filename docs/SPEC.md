@@ -1,7 +1,7 @@
 # Cordlang Language Specification (v1.0)
 
 **Status:** **1.0 syntax freeze** for the documented web subset. Official targets are React / Svelte / Vue and native ESM preview; HTML remains the legacy preview target.
-**Implementation truth:** `src/adapters/outbound/parser/parser*.c` + `src/domain/{ast,ir,expr}.*`.
+**Implementation truth:** `src/adapters/outbound/parser/parser*.c` + `src/domain/{ast,ir,expressions}/`.
 **Design / history:** [`LANGUAGE.md`](./LANGUAGE.md) (non-normative).  
 **Attrs catalog:** [`schema/attrs.json`](./schema/attrs.json).
 
@@ -143,7 +143,7 @@ attr           = event | attr_kv | attr_flag
 
 ### 4.5 Lowering to IR
 
-After parse, `ir_from_ast` builds `IrProgram` / `IrNode` (`domain/ir.h`).  
+After parse, `ir_from_ast` builds `IrProgram` / `IrNode` (`domain/ir/ir.h`).
 Expr strings are normalized with `domain/expr`.  
 Backends must emit from IR (`generate_from_ir`), not re-parse Cord.  
 Details: [`IR.md`](./IR.md), [`ARCHITECTURE.md`](./ARCHITECTURE.md).

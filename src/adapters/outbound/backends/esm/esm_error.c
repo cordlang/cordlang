@@ -1,6 +1,6 @@
 #include "adapters/outbound/backends/esm/esm_backend.h"
-#include "adapters/outbound/html_escape.h"
-#include "domain/diag.h"
+#include "adapters/outbound/text/html_escape.h"
+#include "domain/diagnostics/diag.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

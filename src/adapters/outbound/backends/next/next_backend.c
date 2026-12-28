@@ -1,9 +1,9 @@
 #include "adapters/outbound/backends/next/next_backend.h"
 #include "adapters/outbound/backends/react/react_backend.h"
-#include "adapters/outbound/backends/theme_css.h"
+#include "adapters/outbound/backends/shared/theme_css.h"
 #include "adapters/outbound/fonts/font_cache.h"
 #include "application/ports/fs_port.h"
-#include "domain/ir.h"
+#include "domain/ir/ir.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

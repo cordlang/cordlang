@@ -1,4 +1,4 @@
-#include "adapters/outbound/backends/fetch_policy.h"
+#include "adapters/outbound/backends/shared/fetch_policy.h"
 #include "adapters/outbound/backends/svelte/svelte_backend_internal.h"
 
 void svelte_svelte_emit_module_state_ir(IrNode *def, StrBuf *script,

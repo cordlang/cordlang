@@ -2,7 +2,7 @@
 #define CORDLANG_COMPILER_INTERNAL_H
 #include "application/ports/compiler_port.h"
 #include "application/ports/fs_port.h"
-#include "domain/ast.h"
+#include "domain/ast/ast.h"
 #include <stddef.h>
 #define MAX_VISITED 128
 typedef struct { char *paths[MAX_VISITED]; int count; } VisitedSet;

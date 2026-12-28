@@ -1,4 +1,4 @@
-#include "adapters/outbound/backends/fetch_policy.h"
+#include "adapters/outbound/backends/shared/fetch_policy.h"
 #include "adapters/outbound/backends/vue/vue_ir_internal.h"
 
 /* Bind only the referenced refs inside a derived expression. This leaves

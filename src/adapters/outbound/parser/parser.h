@@ -1,7 +1,7 @@
 #ifndef CORDLANG_PARSER_H
 #define CORDLANG_PARSER_H
 
-#include "domain/ast.h"
+#include "domain/ast/ast.h"
 #include "adapters/outbound/lexer/lexer.h"
 
 typedef struct {

@@ -1,9 +1,9 @@
 #ifndef CORDLANG_ESM_CSS_INTERNAL_H
 #define CORDLANG_ESM_CSS_INTERNAL_H
 #include "adapters/outbound/backends/esm/esm_backend.h"
-#include "adapters/outbound/backends/cord_class.h"
-#include "adapters/outbound/backends/theme_css.h"
-#include "domain/ir.h"
+#include "adapters/outbound/backends/shared/cord_class.h"
+#include "adapters/outbound/backends/shared/theme_css.h"
+#include "domain/ir/ir.h"
 #include <stddef.h>
 typedef struct { char *buf; size_t len, cap; } Cb;
 #define CLS_MAX 3072

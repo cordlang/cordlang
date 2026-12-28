@@ -1,8 +1,8 @@
 #ifndef CORDLANG_REACT_BACKEND_H
 #define CORDLANG_REACT_BACKEND_H
 
-#include "domain/ast.h"
-#include "domain/ir.h"
+#include "domain/ast/ast.h"
+#include "domain/ir/ir.h"
 #include "application/ports/backend_port.h"
 
 /* IR-first — pure IrNode walkers (IR-2). AST APIs lower through ir_from_ast. */

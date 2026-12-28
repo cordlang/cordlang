@@ -8,10 +8,10 @@ Capas del compilador (hexagonal, ownership, cómo extender): [`ARCHITECTURE.md`]
 .cord source
     │
     ▼
-  Lexer → Parser → AST (domain/ast.h)
+  Lexer → Parser → AST (domain/ast/ast.h)
     │
     ▼
-  ir_from_ast()  →  IrProgram  (domain/ir.h)
+  ir_from_ast()  →  IrProgram  (domain/ir/ir.h)
     │
     ├── (optional IR passes — Phase H3, opt-in `--pass` / cordlang.json `passes`)
     ├── ir_dump()                 →  cordlang compile --ir
@@ -22,7 +22,7 @@ Capas del compilador (hexagonal, ownership, cómo extender): [`ARCHITECTURE.md`]
 
 ### IR passes (H3)
 
-In-tree transforms in `domain/ir_pass.{c,h}`. Example: `strip-debug` removes `debug` / `data-debug*` attrs.
+In-tree transforms in `domain/ir/ir_pass.{c,h}`. Example: `strip-debug` removes `debug` / `data-debug*` attrs.
 
 ```bash
 cordlang compile app.cord --backend react --pass strip-debug
@@ -47,7 +47,7 @@ Las APIs legacy `generate(Node*)` / `scaffold_from_ast` siguen existiendo y
 ## API
 
 ```c
-#include "domain/ir.h"
+#include "domain/ir/ir.h"
 
 IrProgram *ir_from_ast(Node *ast_root, const char *entry_file);
 void ir_free(IrProgram *p);

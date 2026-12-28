@@ -1,8 +1,8 @@
 #ifndef CORDLANG_SVELTE_BACKEND_H
 #define CORDLANG_SVELTE_BACKEND_H
 
-#include "domain/ast.h"
-#include "domain/ir.h"
+#include "domain/ast/ast.h"
+#include "domain/ir/ir.h"
 #include "application/ports/backend_port.h"
 
 /* IR-first (preferred) */

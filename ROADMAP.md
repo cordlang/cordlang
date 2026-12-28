@@ -67,7 +67,7 @@ Ejecutar los mismos requisitos y pruebas ocultas con dos estrategias. Una genera
 
 ### PR 3 · Convertir comportamientos en pruebas
 
-Partir de [la arquitectura](docs/ARCHITECTURE.md) y de `src/domain/ir.h`. Para cada operación documentar qué se lee, qué cambia, qué evento la inicia, qué estado se conserva y cuándo se libera un recurso. Localizar cada diagnóstico en el archivo y rango originales. Evitar E/S dentro del dominio.
+Partir de [la arquitectura](docs/ARCHITECTURE.md) y de `src/domain/ir/ir.h`. Para cada operación documentar qué se lee, qué cambia, qué evento la inicia, qué estado se conserva y cuándo se libera un recurso. Localizar cada diagnóstico en el archivo y rango originales. Evitar E/S dentro del dominio.
 
 - [ ] Crear una matriz de capacidades versionada que alimente la documentación y los tests. Estados propuestos: completo, parcial, incompatible y pendiente de verificar. Registrar el motivo y el caso que lo demuestra.
 - [ ] Probar en tres niveles: diagnóstico y volcado de IR, salida esperada por generador y comportamiento en navegador. Una diferencia de sintaxis generada puede ser válida si conserva el contrato.

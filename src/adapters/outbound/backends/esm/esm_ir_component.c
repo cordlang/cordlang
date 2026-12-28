@@ -1,4 +1,4 @@
-#include "adapters/outbound/backends/fetch_policy.h"
+#include "adapters/outbound/backends/shared/fetch_policy.h"
 #include "adapters/outbound/backends/esm/esm_ir_internal.h"
 
 static void register_state(EsmCtx *c, const char *name) {

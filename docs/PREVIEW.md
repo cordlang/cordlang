@@ -245,9 +245,9 @@ Regla práctica:
 | `src/adapters/outbound/backends/esm/esm_runtime.c` | Runtime JS + shell HTML + soft-update client |
 | `src/adapters/outbound/backends/esm/esm_css.c` | JIT `base.css` |
 | `src/adapters/outbound/backends/esm/esm_backend.h` | API del backend |
-| `src/adapters/outbound/backends/cord_class.c` | Mapeo attr → clase (compartido con otros backends) |
+| `src/adapters/outbound/backends/shared/cord_class.c` | Mapeo attr → clase (compartido con otros backends) |
 | `src/adapters/outbound/runtime/dev_server.c` | HTTP + SSE (`reload` on change) |
-| `src/application/preview_service.c` | Handler de URLs / compile por request / cache / `build esm` |
+| `src/application/preview/preview_service.c` | Handler de URLs / compile por request / cache / `build esm` |
 | `src/adapters/outbound/runtime/preview_server.c` | Server del **legacy** `run html` |
 
 Regresiones: `tests/regression/esm-attr-not-identifier/`,

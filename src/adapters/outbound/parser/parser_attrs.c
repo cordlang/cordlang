@@ -1,6 +1,6 @@
 #include "adapters/outbound/parser/parser_internal.h"
 
-#include "domain/interp.h"
+#include "domain/interpreter/interp.h"
 
 Node *parser_parse_attrs(Parser *p, Node *element) {
   while (parser_peek(p).type == TOKEN_AT ||

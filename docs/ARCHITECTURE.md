@@ -8,32 +8,73 @@ For **design notes**, see [`LANGUAGE.md`](./LANGUAGE.md).
 
 ---
 
-## Hexagonal layers
+## Hexagonal layers and module boundaries
 
+Cordlang keeps the compiler core independent from operating-system and UI
+entry points. Each directory below is a focused module; public contracts live
+in module headers, and cross-file private contracts use `*_internal.h`.
+
+```text
+src/
+  adapters/
+    inbound/{cli,wasm}/          command-line and browser/WASM entry points
+    outbound/                    compiler, lexer, parser, filesystem, process,
+      backends/{target}/          one code-generation/scaffold adapter per target
+      backends/{shared,presets,registry,source_maps}/
+  application/
+    {compiler,project,symbols,lsp,preview}/
+    ports/                       interfaces required by use cases
+  domain/
+    {ast,diagnostics,expressions,interpreter,ir,meta}/
 ```
-adapters/inbound/cli.c + cli_{usage,compile,check,fmt,ai,build}.c
-        │
-        ▼
-application/*_service.c     (use cases)
-        │
-   ports/*.h                (interfaces)
-        │
-        ├── domain/         (AST, IR, expr, diag — no I/O)
-        └── adapters/outbound/
-              ├── lexer / parser / compiler
-              ├── fs / process / json
-              └── backends/{react,svelte,vue,solid,html,esm}
-```
 
-| Layer | Path | Responsibility |
-|-------|------|----------------|
-| Inbound | `src/adapters/inbound/` | CLI argv → service calls |
-| Application | `src/application/` | `compile`, `check`, `run`, `fmt`, `lsp`, … |
-| Ports | `src/application/ports/` | `BackendPort`, `compiler_port`, `fs_port`, … |
-| Domain | `src/domain/` | Pure data + transforms: AST, IR, expr, diagnostics |
-| Outbound | `src/adapters/outbound/` | Lexer, parser, FS, spawn, codegen backends |
+The dependency direction is inward: inbound adapters call application use
+cases; application services depend on ports and domain types; outbound adapters
+implement ports and translate to host services or target formats. Domain modules
+stay independent of application and adapter code.
 
-**Rule:** no filesystem, network, or process I/O inside `src/domain/`.
+| Layer | Module paths | Responsibility |
+|-------|--------------|----------------|
+| Inbound adapters | `src/adapters/inbound/cli/`, `wasm/` | Parse CLI/WASM requests and call use cases |
+| Application | `src/application/compiler/`, `project/`, `symbols/`, `lsp/`, `preview/` | Orchestrate one family of language or project use cases |
+| Ports | `src/application/ports/` | Backend, compiler and filesystem contracts |
+| Domain | `src/domain/{ast,diagnostics,expressions,interpreter,ir,meta}/` | Language data and pure transformations |
+| Outbound adapters | `src/adapters/outbound/` | Implement compiler, parsing, filesystem, process and code-generation capabilities |
+
+**Domain rule:** no filesystem, network, process, CLI, or WASM I/O inside
+`src/domain/`.
+
+### Application modules
+
+| Module | Owns |
+|--------|------|
+| `application/compiler/` | Compile, check, analyze and format use cases |
+| `application/project/` | Initialize/add projects, choose presets, run and watch projects |
+| `application/symbols/` | Project-wide symbol discovery and locations |
+| `application/lsp/` | JSON-RPC lifecycle and language-server features |
+| `application/preview/` | Preview lifecycle, request routing, module output and smoke path |
+| `application/ports/` | Interfaces shared between application and adapters |
+
+### Domain modules
+
+| Module | Owns |
+|--------|------|
+| `domain/ast/` | AST node model and ownership |
+| `domain/diagnostics/` | Diagnostic representation and formatting |
+| `domain/expressions/` | Expression parsing and normalization |
+| `domain/interpreter/` | AST interpolation and expression rendering helpers |
+| `domain/ir/` | Canonical IR, lowering, traversal, passes and dump format |
+| `domain/meta/` | Language version metadata |
+
+### Outbound adapter modules
+
+`lexer/`, `parser/`, and `compiler/` implement source ingestion and project
+resolution. `fs/`, `json/`, `process/`, `runtime/`, `fonts/`, `term/`, and `text/`
+contain host-facing support. Under `backends/`, each target has its own directory
+(`react/`, `svelte/`, `vue/`, `solid/`, `esm/`, `static_html/`, `email/`, `pdf/`,
+`next/`, or `sveltekit/`). Cross-target code is in `shared/`; registration,
+preset metadata, and source-map emission are isolated in `registry/`, `presets/`,
+and `source_maps/`.
 
 ## Micro-modules
 
@@ -64,7 +105,7 @@ Compiler       src/adapters/outbound/compiler/compiler.c + compiler_paths.c / co
                compiler_parse_source / _file / _project
     │  Ast / CompileResult
     ▼
-ir_from_ast    src/domain/ir.{c,h} + ir_convert*.c / ir_node.c / ir_walk.c / ir_dump.c   (+ expr_normalize)
+ir_from_ast    src/domain/ir/ir.{c,h} + ir_convert*.c / ir_node.c / ir_walk.c / ir_dump.c   (+ expr_normalize)
     │  IrProgram*
     ▼
 (IR passes)    Phase H3 — opt-in transforms on IrProgram
@@ -74,7 +115,7 @@ ir_from_ast    src/domain/ir.{c,h} + ir_convert*.c / ir_node.c / ir_walk.c / ir_
     └── scaffold_from_ir()        →  dist/react | dist/svelte | dist/vue | preview
 ```
 
-Orchestration lives in `src/application/compile_service.c` and `run_service.c`:
+Orchestration lives in `src/application/compiler/compile_service.c` and `src/application/project/run_service.c`:
 
 1. `compiler_parse_project(entry)` → AST (resolves `use` / route modules).
 2. `ir_from_ast(root, entry)` → `IrProgram`.
@@ -88,39 +129,25 @@ Orchestration lives in `src/application/compile_service.c` and `run_service.c`:
 
 ## File map by stage
 
-| Stage | Files |
-|-------|--------|
-| CLI entry | `src/main.c` → `cli_run` dispatcher in `adapters/inbound/cli.c`; command handlers in `adapters/inbound/cli_*.c` |
-| WASM bridge | `adapters/inbound/wasm_api.c` exports, `wasm_project.c` virtual project manifest, `wasm_result.c` JSON result serialization |
-| LSP | `application/lsp_service.c` protocol loop; document state, JSON-RPC, diagnostics and feature handlers live in `lsp_*.c` modules |
-| Preview service | `application/preview_service.c` lifecycle, `preview_context.c` cache/context, `preview_response.c` assets, `preview_module.c` Cord compilation, `preview_routes.c` routing, `preview_smoke.c` smoke path, `preview_build_esm.c` static export |
-| Symbols service | `application/symbols_service.c` list/goto, `symbols_text.c` identifier and path parsing, `symbols_locations.c` AST location collection, `symbols_project.c` project scan |
-| Filesystem port | `adapters/outbound/fs/fs.c` host reads/writes, `fs_memory.c` mounted virtual files, `fs_path.c` paths, `fs_copy.c` copies, `fs_walk.c` project walk |
-| Lex | `adapters/outbound/lexer/lexer*.c` |
-| Parse | `adapters/outbound/parser/parser*.c` (statement, declarations, attrs, modules, control, React families) |
-| Multi-file project | `adapters/outbound/compiler/compiler.c` entry + `compiler_paths.c`, `compiler_modules.c`, `compiler_project.c` |
-| AST | `domain/ast.{c,h}` |
-| Expr | `domain/expr.c`, `expr_lexer.c`, `expr_parser.c`, `expr.h` |
-| Interpolation | `domain/interp.c` (AST splitting), `interp_js.c`, `interp_html.c` |
-| IR | `domain/ir.c` entry + `ir_convert.c`, `ir_convert_declarations.c`, `ir_node.c`, `ir_walk.c`, `ir_dump.c` |
-| Diagnostics | `domain/diag.{c,h}` |
-| Backend registry | `adapters/outbound/backends/registry.c` (static list) |
-| Presets | `adapters/outbound/backends/preset_registry.c` metadata, `preset_packages.c` dependency merge, `preset_bridges.c` generated bridge files |
-| React emit | `react_ir.c` entry + `react_ir_*.c` emit modules; `react_scaffold_*.c` project wiring and templates |
-| Svelte emit | `svelte_backend.c` entry + `svelte_backend_*.c` emit modules; `svelte_scaffold_*.c` project wiring and templates |
-| Vue emit | `vue_ir.c` entry + `vue_ir_*.c` emit modules; `vue_scaffold_*.c` project wiring and templates |
-| Solid emit | `solid_ir.c` entry + `solid_ir_*.c` emit modules; `solid_scaffold_*.c` project wiring and templates |
-| Static HTML (email/pdf) | `static_html.c` entry + `static_html_{bindings,attrs,elements,render,buffer,warnings}.c` + `email/` + `pdf/` |
-| Next meta | `backends/next/next_backend.c` (wraps React emit) |
-| SvelteKit meta | `backends/sveltekit/sveltekit_backend.c` (wraps Svelte emit) |
-| ESM native preview | `backends/esm/` — `esm_ir*.c`, `esm_runtime.c`, `esm_runtime_part*.c`, `esm_error.c`, `esm_css*.c`, `esm_backend.h` |
-| Shared attr→class | `backends/cord_class*.c` (+ `cord_class.h`) — attr rules and class emission used by react/svelte/vue/solid/esm |
-| Dev server (ESM run) | `runtime/dev_server.c`, `dev_server_http.c`, `dev_server_sse.c`, `dev_server_assets.c`, `dev_watch.c` — HTTP, SSE, static assets and file watching; wired by `preview_service.c` |
-| HTML preview (legacy) | `html_backend.c` entry + `html_backend_*.c` rendering, state, styles, assets, and scaffold + `runtime/preview_server.c` (`cordlang run html`) |
-| Theme CSS | `backends/theme_css.c` AST entry, `theme_css_ir.c` IR entry, `theme_css_shared.c` shared token emission, `theme_css_core.c` CSS validation and buffering |
-| Source maps | `backends/source_attr*.c` (VLQ from `cordlang: source=` markers; writing is isolated in `source_attr_file.c`) |
-
----
+| Stage or feature | Module entry points |
+|------------------|---------------------|
+| CLI entry | `src/main.c` → `adapters/inbound/cli/cli.c`; command handlers in `cli/cli_*.c` |
+| WASM bridge | `adapters/inbound/wasm/wasm_api.c`, `wasm_project.c`, `wasm_result.c` |
+| Lexer and parser | `adapters/outbound/lexer/lexer*.c`; `adapters/outbound/parser/parser*.c` |
+| Project compiler | `adapters/outbound/compiler/compiler.c` plus `compiler_paths.c`, `compiler_modules.c`, `compiler_project.c` |
+| AST and expressions | `domain/ast/`; `domain/expressions/` |
+| IR | `domain/ir/`: lowering, declarations, traversal, dump and opt-in passes |
+| Compiler use cases | `application/compiler/`: compile, check, analyze, format |
+| Project use cases | `application/project/`: add, init, preset, run and watch |
+| Symbols | `application/symbols/`: project scan, locations and text matching |
+| LSP | `application/lsp/`: protocol lifecycle and feature modules |
+| Preview | `application/preview/`: lifecycle, context, routing, responses and ESM build |
+| Ports | `application/ports/`: backend, compiler and filesystem interfaces |
+| Host adapters | `adapters/outbound/{fs,json,process,runtime,fonts,term,text}/` |
+| Backend registry and presets | `backends/registry/` and `backends/presets/` |
+| Cross-target backend helpers | `backends/shared/`: class mapping, theme CSS, fetch policy and IR walks |
+| Target code generation | `backends/{react,svelte,vue,solid,esm,static_html,email,pdf,next,sveltekit}/` |
+| Source maps | `backends/source_maps/` |
 
 ## Memory ownership
 
@@ -187,7 +214,7 @@ See [`IR.md`](./IR.md) § “Contrato para un backend nuevo”.
 
 Passes are **in-tree**, opt-in (`--pass` / `cordlang.json` `"passes"`). They run after `ir_from_ast` and before codegen.
 
-1. Implement `IrProgram *my_pass(IrProgram *ir)` in `src/domain/ir_pass.c` (may mutate; free dropped nodes with `ir_free_node`).
+1. Implement `IrProgram *my_pass(IrProgram *ir)` in `src/domain/ir/ir_pass.c` (may mutate; free dropped nodes with `ir_free_node`).
 2. Register the pass in the `k_passes[]` table (`name`, fn, description).
 3. Add a regression under `tests/regression/<slug>/` with `passes.txt` listing the pass name(s).
 4. Default compile path must stay identical when no passes are requested.

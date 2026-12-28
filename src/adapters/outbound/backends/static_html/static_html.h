@@ -1,7 +1,7 @@
 #ifndef CORDLANG_STATIC_HTML_H
 #define CORDLANG_STATIC_HTML_H
 
-#include "domain/ir.h"
+#include "domain/ir/ir.h"
 
 /*
  * Shared email/PDF-safe static HTML emit from IR.

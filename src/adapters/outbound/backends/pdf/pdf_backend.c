@@ -1,7 +1,7 @@
 #include "adapters/outbound/backends/pdf/pdf_backend.h"
 #include "adapters/outbound/backends/static_html/static_html.h"
 #include "application/ports/fs_port.h"
-#include "domain/ir.h"
+#include "domain/ir/ir.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

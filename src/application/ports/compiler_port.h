@@ -1,7 +1,7 @@
 #ifndef CORDLANG_COMPILER_PORT_H
 #define CORDLANG_COMPILER_PORT_H
 
-#include "domain/ast.h"
+#include "domain/ast/ast.h"
 
 /* Outbound port: source → AST */
 typedef struct {

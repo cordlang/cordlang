@@ -2,8 +2,8 @@
 #define CORDLANG_ESM_BACKEND_H
 
 #include "application/ports/backend_port.h"
-#include "domain/ir.h"
-#include "domain/diag.h"
+#include "domain/ir/ir.h"
+#include "domain/diagnostics/diag.h"
 
 /*
  * Native ES-module backend.
