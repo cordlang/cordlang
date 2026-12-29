@@ -35,6 +35,8 @@ Node * parser_parse_react_decl(Parser *p);
 Node * parser_parse_render(Parser *p);
 Node * parser_parse_route(Parser *p);
 Node * parser_parse_snippet(Parser *p);
+int parser_ui_group(Parser *p, Node *parent);
+Node *parser_ui_single(Parser *p, Token directive, const char *kind);
 Node *parser_derived(Parser *p, Node *def);
 Node *parser_submit(Parser *p);
 Node *parser_surface(Parser *p, const char *name);

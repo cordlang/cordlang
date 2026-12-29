@@ -1,6 +1,7 @@
-"""Inspect or patch a single named component in a conventional src/ project."""
+"""Inspect or patch named components in a conventional src/ project."""
 import argparse
-import difflib
+import sys
+from cord_diff import unified
 import hashlib
 import json
 import os
@@ -99,6 +100,12 @@ def patch(root, rev, files, name, op, apply):
     updated = files
     for item in ops:
         updated = edit(updated,item.get('component',name),item)
+    result = validate_changes(root, rev, files, updated, apply)
+    sys.stdout.buffer.write(result.encode('utf8'))
+
+
+def validate_changes(root, rev, files, updated, apply):
+    """Stage and validate before replacing any project file."""
     with tempfile.TemporaryDirectory() as folder:
         for file, data in updated.items():
             dest = Path(folder) / file
@@ -106,13 +113,11 @@ def patch(root, rev, files, name, op, apply):
             dest.write_bytes(data)
         validate(folder)
     changed = [p for p in files if files[p] != updated[p]]
-    for path in changed:
-        print(''.join(difflib.unified_diff(files[path].decode().splitlines(True),
-              updated[path].decode().splitlines(True),str(path),str(path),n=1)))
-    if not apply:
-        return
+    result = ''.join(unified(path, files[path].decode(), updated[path].decode()) for path in changed)
     if snapshot(root)[0] != rev:
         raise ValueError('Project changed during validation')
+    if not apply:
+        return result
     written = []
     try:
         for path in changed:
@@ -125,6 +130,7 @@ def patch(root, rev, files, name, op, apply):
             if (root/path).read_bytes() == updated[path]:
                 replace(root/path,files[path])
         raise
+    return result
 
 
 def validate(folder):

@@ -24,12 +24,10 @@ def Shop
         div.tools
           h2 "Cafés de origen"
           input search bind=q aria-label="Buscar café" placeholder="Buscar región o sabor"
-        @status beansLoading "Cargando cafés…"
-        @alert beansError "No pudimos cargar el catálogo. Recarga la página."
-        @status empty "Sin resultados"
+        @feedback beans "Cargando cafés…" "No pudimos cargar el catálogo. Recarga la página." empty "Sin resultados"
         grid.catalog cols=1 md:cols=2 lg:cols=3
           for bean in visible key=bean.code
-            Coffee variant=full bean=bean bag=bag update=setBag
+            Coffee variant=full :bean :bag update=setBag
       aside id=bolsa
         h2 "Tu bolsa"
         if done
@@ -43,9 +41,7 @@ def Shop
                 btn "Quitar" @click=setBag(bag.replace(b.code,""))
             strong "Total $#{total}" aria-live=polite
             form @submit=setStatus(result)
-              @field name "Nombre" required
-              @field email "Correo" email required
-              @field address "Dirección" required
+              @fields required name "Nombre" email:email "Correo" address "Dirección"
               if tried
                 @alert short "Escribe tu nombre completo"
                 @alert badAddress "Completa tu dirección"

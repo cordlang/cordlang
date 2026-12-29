@@ -105,6 +105,7 @@ Node *parser_parse_def(Parser *p) {
     }
 
     if (parser_peek(p).type == TOKEN_AT) {
+      if (parser_ui_group(p, def)) continue;
       Token next = {0};
       if (p->lexer->token_pos + 1 < p->lexer->tokens_len)
         next = p->lexer->tokens[p->lexer->token_pos + 1];

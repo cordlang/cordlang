@@ -27,10 +27,10 @@ The single authored implementation in each language uses the same [CSS](cord/pub
 
 | Encoding | Cord UI | React UI | Reduction | CSS + data | Cord total | React total | Reduction |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| o200k_base | 684 | 1,353 | 49.4% | 1,586 | 2,270 | 2,939 | 22.8% |
-| cl100k_base | 706 | 1,332 | 47.0% | 1,592 | 2,298 | 2,924 | 21.4% |
+| o200k_base | 632 | 1,353 | 53.3% | 1,586 | 2,218 | 2,939 | 24.5% |
+| cl100k_base | 653 | 1,332 | 51.0% | 1,592 | 2,245 | 2,924 | 23.2% |
 
-Adding the cost of a single `cordlang ai context --mini` to Cord alone leaves **18.4%** and **17.1%** savings respectively. This is a sensitivity calculation. Neither the total bill for authoring a site nor the success rate of independent model sessions can be inferred from file lengths. A CSS-heavy site has less room for savings. Share a design system between pages and avoid resending it on each edit.
+Adding the cost of a single `cordlang ai context --mini` to Cord alone leaves **20.2%** and **18.9%** savings respectively. This is a sensitivity calculation. Neither the total bill for authoring a site nor the success rate of independent model sessions can be inferred from file lengths. A CSS-heavy site has less room for savings. Share a design system between pages and avoid resending it on each edit.
 
 ### Behavior verified
 
@@ -52,7 +52,7 @@ The summary counts cached input once, includes failed attempts in the numerator,
 
 ### Compact forms and session checks
 
-Run `node bench/storefront/count.cjs --manifest` for LF-normalized SHA-256 hashes and per-file token counts. The canonical expansion of the fields, messages, search and compact syntax restores 806 / 824 UI tokens. The compact source saves 122 and 118 respectively. The Shop summary from `cordlang ai inspect Shop bench/storefront/cord` is 65 o200k tokens against 531 for the file. It omits implementation details. Count any subsequent reads as part of agent usage.
+Run `node bench/storefront/count.cjs --manifest` for LF-normalized SHA-256 hashes and per-file token counts. The canonical expansion of the fields, messages, search and compact syntax restores 806 / 824 UI tokens. The compact source saves 174 and 171 respectively. The Shop summary from `cordlang ai inspect Shop bench/storefront/cord` is 65 o200k tokens against 509 for the file. It omits implementation details. Count any subsequent reads as part of agent usage.
 
 Run `python3 bench/storefront/profile.py` for 25 complete process timings per command after three warmups. Browser checks also compare 500 deterministic WASM calls using three versions of Coffee (original, same-length edit, invalid) with cold responses on four targets. They verify cache hits and reset. See [the research plan](../../docs/TOKEN_ECONOMY.md) for coverage limits.
 
@@ -111,3 +111,11 @@ The local endpoint recorded 15,271 and 16,513 tokens respectively. OpenCode step
 After the browser build, run `python3 -B bench/storefront/edits.py`. Each of 20 independent edits starts from the unchanged Loma references. The script checks Cord, emits all four targets, parses the edited JSX with esbuild and prints SHA-256 hashes. These fixtures exercise source changes only. They do not count as new applications, browser passes or agent sessions.
 
 The browser suite also compares 500 deterministic project edits to a second WASM instance with sessions disabled. The sequence changes dependency paths, deletes and restores sources, exceeds cache capacity and introduces invalid actions. The SESSION line reports error responses, cache hits and p95 in milliseconds. Errors must match the uncached instance byte for byte.
+
+### Focused edits
+
+Run `node bench/storefront/patches.cjs` after building the CLI and installing the tokenizer. For 20 predetermined changes to Shop, full prompts and expected full-file replies cost 20,786 o200k tokens. Selected prompts and expected replies cost 1,078 (94.8% less). Replies alone cost 87 tokens. Generating the unified diffs locally kept another 2,421 tokens of patch text out of the model output. This simulation excludes selection, retries, system prompts and tools. It compares two ways to edit Cord.
+
+For a separate local experiment, install OpenCode 1.19.6 and llama-cpp-python 0.3.38, disconnect external networking and run `python3 -B bench/storefront/meter/focus.py /path/to/coder.gguf` with the Qwen model identified above. The script starts a loopback ChatML server and isolates OpenCode settings. It requires Python 3.11+. Each arm requests a number from 1 to 99999, with a fixed title and no tools. The selected position is already known. Each result must reproduce the expected file exactly after validation.
+
+Changing the minimum name length from 3 to 4 passed with both the full page (2,444 input + 1 output) and the selected line (1,914 + 1). This saved 21.7% including system instructions on one edit. The optional custom agent arm has no recorded result. This test cannot estimate website creation costs.

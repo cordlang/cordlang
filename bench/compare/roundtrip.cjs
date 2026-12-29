@@ -14,6 +14,18 @@ function outputs(source) {
   return ['esm','react','svelte','vue'].map(t=>run('compile','input.cord','--backend',t));
 }
 try {
+  const grouped = `def Profile
+  state name="",mail="",qty=0
+  fetch rows="/rows.json"
+  form
+    @fields required name "Name" mail:email "Email"
+    @feedback rows "Loading" "Error"
+    @counted qty "Add" @click=setQty(qty+1)
+`;
+  const expanded = rewrite(grouped,true);
+  assert.equal(rewrite(expanded),grouped);
+  assert.deepEqual(outputs(expanded),outputs(grouped));
+  assert.equal(rewrite('    Coffee bean=bean bag=bag'),'    Coffee :bean :bag');
   for (let i=0;i<100;i++) {
     const rows = ['def Sample'+i,'  state mail="",bad=0','  form'];
     for (let j=0;j<5;j++) {

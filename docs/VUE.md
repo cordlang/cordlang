@@ -101,3 +101,5 @@ Roadmap: [`docs/ROADMAP.md`](./ROADMAP.md).
 ## Storefront integration
 
 Use Vue 3.5+ for reactive defineProps destructuring. Derived expressions read state and fetch refs in computed callbacks. Quoted handler arguments are HTML-escaped. The scaffold also loads public/site.css. [Example and test instructions](../bench/storefront/README.md).
+
+See [grouped UI directives](SPEC.md#grouped-ui-directives) for shared form, feedback, button and prop syntax.

@@ -422,3 +422,5 @@ Ver `examples/react_hooks.cord`, `examples/phase_d_hooks.cord`,
 ## Storefront integration
 
 Computed expressions now run on render after state and fetch declarations. This prevents stale values caused by an empty dependency array. Profile expensive derivations on large catalogs. [Example and test instructions](../bench/storefront/README.md).
+
+See [grouped UI directives](SPEC.md#grouped-ui-directives) for shared form, feedback, button and prop syntax.

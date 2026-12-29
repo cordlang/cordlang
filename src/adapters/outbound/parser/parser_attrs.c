@@ -5,7 +5,25 @@
 Node *parser_parse_attrs(Parser *p, Node *element) {
   while (parser_peek(p).type == TOKEN_AT ||
          parser_peek(p).type == TOKEN_IDENTIFIER ||
-         parser_peek(p).type == TOKEN_STRING) {
+         parser_peek(p).type == TOKEN_STRING ||
+         (parser_peek(p).type == TOKEN_COLON && element->value &&
+          isupper((unsigned char)element->value[0]))) {
+    if (parser_match(p, TOKEN_COLON)) {
+      Token key = parser_peek(p);
+      if (!parser_consume(p, TOKEN_IDENTIFIER, "Expected prop after ':'")) break;
+      char *name = parser_token_str(key);
+      if (!name || !*name || !(isalpha((unsigned char)*name) || *name == '_') ||
+          strspn(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != strlen(name) ||
+          parser_peek(p).type == TOKEN_EQUALS) {
+        parser_fail(p, "Expected a simple forwarded prop", key.line, key.col);
+        free(name);
+        break;
+      }
+      Node *attr = node_adopt(NODE_ATTR, name, key.line, key.col);
+      attr->value2 = strdup(name);
+      node_add_child(element, attr);
+      continue;
+    }
 
     if (parser_peek(p).type == TOKEN_STRING) {
       Token str_tok = parser_advance(p);

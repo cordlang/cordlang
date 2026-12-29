@@ -247,3 +247,5 @@ The element parser lowers `tag=path` directly into NODE_INTERPOLATION. Backends 
 ## Storefront integration
 
 The lexer marks the position after an assignment for single-line computed expressions. Fetch policy options lower to IR attributes. The four official emitters share fetch_policy.h. Native ESM passes an optional loader into its resource runtime. [Example and test instructions](../bench/storefront/README.md).
+
+See [grouped UI directives](SPEC.md#grouped-ui-directives) for shared form, feedback, button and prop syntax.

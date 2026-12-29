@@ -1,77 +1,5 @@
 #include "adapters/outbound/parser/parser_internal.h"
 
-#include "domain/interpreter/interp.h"
-
-int parser_writable_field(const Parser *p, const char *name) {
-  const Node *scope = p->component ? p->component : p->ast->root;
-  for (size_t i = 0; i < scope->children_len; i++) {
-    const Node *group = scope->children[i];
-    if (group->type != NODE_STATE_DECL) continue;
-    for (size_t j = 0; j < group->children_len; j++) {
-      const Node *state = group->children[j];
-      if (state->value && !strcmp(state->value, name)) return 1;
-    }
-  }
-  return 0;
-}
-
-/* Lower compact UI directives before IR conversion, sharing all emitters. */
-static Node *ui_directive(Parser *p, Token directive, const char *kind) {
-  parser_advance(p);
-  Token id = parser_peek(p);
-  if (!parser_consume(p, TOKEN_IDENTIFIER, "Expected a state name")) return NULL;
-  char *name = parser_token_str(id);
-  if (!name || !(isalpha((unsigned char)*name) || *name == '_') ||
-      strspn(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != strlen(name)) {
-    parser_fail(p, "Expected a simple state name", id.line, id.col);
-    free(name);
-    return NULL;
-  }
-  Token text = parser_peek(p);
-  if (!parser_consume(p, TOKEN_STRING, "Expected quoted label or message")) {
-    free(name);
-    return NULL;
-  }
-  int line = directive.line, col = directive.col;
-  int field = strcmp(kind, "field") == 0;
-  Node *root = node_create(field ? NODE_ELEMENT : NODE_IF, field ? "label" : name, line, col);
-  Node *label = field ? root : node_create(NODE_ELEMENT, "p", line, col);
-  char *message = parser_token_str(text);
-  interp_add_to_node(label, message, text.line, text.col);
-  free(message);
-  if (field) {
-    Node *input = node_create(NODE_ELEMENT, "input", line, col);
-    Token type = parser_peek(p);
-    int email = type.type == TOKEN_IDENTIFIER && type.len == 5 && !memcmp(type.start, "email", 5);
-    if (email) parser_advance(p);
-    node_add_child(input, node_create(NODE_BOOL_ATTR, email ? "email" : "text", line, col));
-    Node *binding = node_create(NODE_ATTR, "bind", id.line, id.col);
-    binding->value2 = name;
-    node_add_child(input, binding);
-    Token flag = parser_peek(p);
-    if (flag.type == TOKEN_IDENTIFIER && flag.len == 8 && !memcmp(flag.start, "required", 8)) {
-      parser_advance(p);
-      node_add_child(input, node_create(NODE_BOOL_ATTR, "required", flag.line, flag.col));
-    }
-    node_add_child(root, input);
-  } else {
-    free(name);
-    Node *role = node_create(NODE_ATTR, "role", line, col);
-    role->value2 = strdup(kind);
-    node_add_child(label, role);
-    node_add_child(root, label);
-  }
-  Token end = parser_peek(p);
-  if (end.type != TOKEN_NEWLINE && end.type != TOKEN_EOF && end.type != TOKEN_DEDENT)
-    parser_fail(p, "Unexpected UI directive option", end.line, end.col);
-  while (parser_match(p, TOKEN_NEWLINE)) {}
-  if (parser_peek(p).type == TOKEN_INDENT)
-    parser_fail(p, "UI directives cannot contain children", line, col);
-  if (field && !parser_writable_field(p, name))
-    parser_fail(p, "Declare writable state before @field", id.line, id.col);
-  return root;
-}
-
 Node *parser_parse_stmt(Parser *p) {
   while (parser_peek(p).type == TOKEN_NEWLINE) parser_advance(p);
 
@@ -99,6 +27,11 @@ Node *parser_parse_stmt(Parser *p) {
         free(idk);
         return NULL;
       }
+      if (idk && (!strcmp(idk, "feedback") || !strcmp(idk, "fields") || !strcmp(idk, "counted"))) {
+        parser_fail(p, "Group requires a component or element body", id.line, id.col);
+        free(idk);
+        return NULL;
+      }
       if (idk && !strcmp(idk, "submit")) {
         free(idk);
         return parser_submit(p);
@@ -108,7 +41,7 @@ Node *parser_parse_stmt(Parser *p) {
         return parser_table(p);
       }
       if (idk && (!strcmp(idk, "field") || !strcmp(idk, "status") || !strcmp(idk, "alert"))) {
-        Node *result = ui_directive(p, id, idk);
+        Node *result = parser_ui_single(p, id, idk);
         free(idk);
         return result;
       }

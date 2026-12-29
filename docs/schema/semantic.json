@@ -24,5 +24,11 @@
     "@basket selected total rows bag code price — before markup, unique one-character codes and numeric prices",
     "@table item visible id title \"Name\" price \"Price\" — markup with stable row key",
     "@status rowsLoading \"Loading\""
+  ],
+  "groups": [
+    "@fields required name \"Name\" email:email \"Email\"",
+    "@feedback rows \"Loading\" \"Failed\" empty \"No results\"",
+    "@counted qty \"Add\" @click=setQty(qty+1)",
+    "Coffee :bean :bag"
   ]
 }

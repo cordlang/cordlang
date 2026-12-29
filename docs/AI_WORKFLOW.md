@@ -72,3 +72,20 @@ Agents should turn these red cases into green by rewriting to Cord idioms. Prefe
 | This doc + `cordlang ai` | Propose → check loop |
 
 **Never** emit `@ai` blocks that the compiler must call an LLM to expand.
+
+## Focused patches
+
+Build the native CLI first. For an existing project with src/ and a unique top-level component, select the narrowest useful range locally. Keep the ticket under local control. Only prompt.txt goes to the agent. This example simulates its raw reply and previews a change without writing to the source.
+
+```sh
+work=$(mktemp -d)
+root=bench/storefront/cord
+python3 scripts/cord_patch.py focus "$root" Shop --find '@short short name' --slot 3 --task 'Change minimum name length to 4.' --ticket "$work/ticket.json" > "$work/prompt.txt"
+printf '4\n' | python3 scripts/cord_patch.py preview "$root" "$work/ticket.json" --reply - > "$work/change.patch"
+git apply --check --directory="$root" "$work/change.patch"
+cat "$work/change.patch"
+```
+
+After review, use `python3 scripts/cord_patch.py apply "$root" "$work/ticket.json" --diff "$work/change.patch"` from the repository root. This rechecks the revision, exact scope and staged project before replacing the file. Run behavioral tests separately. If sources changed, focus again.
+
+For a block use `--line 23 --lines 3` without a slot. Add up to ten read-only lines on each side with `--context 2` or another count. Start the replacement at column one and preserve relative indentation. For OpenCode with tools disabled and an offline model, pass its JSONL response via `--events FILE` in place of `--reply -`. A single complete text answer is required. Existing one-file UTF-8 unified patches relative to the project root also work via `--diff FILE`. Offsets, additional files and changes outside the selection are rejected. Keep prompts and event logs private.

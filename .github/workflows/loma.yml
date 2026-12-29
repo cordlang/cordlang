@@ -32,6 +32,7 @@ jobs:
         run: |
           python -B bench/storefront/meter/test_meter.py
           node bench/compare/roundtrip.cjs
+          node bench/storefront/patches.cjs | tee results/patches.jsonl
           node bench/storefront/count.cjs --manifest | tee results/source.jsonl
           python bench/storefront/profile.py > results/timing.json
           echo '## Loma · source tokens only' >> "$GITHUB_STEP_SUMMARY"

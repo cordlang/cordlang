@@ -256,3 +256,12 @@ These directives expand to native elements and scoped classes. Containers accept
 Before markup, `@short invalid name 3` tests trimmed length against a positive integer. Inside a form, `@submit "Save"` emits a primary submit button. The `@basket selected total products bag code price` declaration derives selected rows and their total in source order. It requires unique single-character product codes, numeric prices and a string holding one code per unit. Keep explicit keyed data structures for arbitrary identifiers.
 
 Existing explicit markup remains supported. No WASM exports changed. Native embedders must rebuild with the updated AST and IR headers. IR nodes now share a program-owned source path and node pool. Do not free individual nodes or file pointers directly. Release the program with ir_free before releasing its AST.
+
+## Grouped UI directives
+
+These experimental forms lower to ordinary sibling nodes before IR generation. No additional container is emitted.
+
+- `@fields required name "Name" email:email "Email"` emits two labeled, bound inputs. Declare distinct writable state first. Omit the leading `required` to make the group optional. Text is the default type.
+- `@feedback rows "Loading" "Failed" empty "No results"` requires an earlier fetch named rows. It tests rowsLoading for status and rowsError for alert. The optional final pair adds an independent status condition, so define empty to exclude loading and error states.
+- `@counted qty "Add" @click=setQty(qty+1)` emits a primary button labeled `Add (#{qty})` for a truthy quantity and an outline button labeled `Add` otherwise. Both use the same action.
+- On component calls, `Coffee :bean :bag` forwards `bean=bean bag=bag`. Use explicit assignments for renamed props.

@@ -6,12 +6,12 @@ Este plan combina el estudio de rendimiento sobre 0b498eab con las propuestas de
 
 | Medición o200k_base | Base Cord | Cord actual | Referencia JSX | Ahorro actual frente a JSX |
 |---|---:|---:|---:|---:|
-| Interfaz | 806 | 684 | 1.353 | 49,4 % |
-| Interfaz, CSS y catálogo | 2.392 | 2.270 | 2.939 | 22,8 % |
+| Interfaz | 806 | 632 | 1.353 | 53,3 % |
+| Interfaz, CSS y catálogo | 2.392 | 2.218 | 2.939 | 24,5 % |
 
-La diferencia incremental es de 122 tokens. CSS y datos comunes suman 1.586. La meta del 80 % exige un máximo de 587 tokens para toda la tienda frente a esta referencia. Priorizar un sistema de diseño reutilizable y medir también React con las mismas facilidades. Declarar el coste de crear esos recursos y cuántas veces se reutilizan. Los precios, nombres y reglas específicas deben contabilizarse simétricamente.
+La diferencia incremental es de 174 tokens. CSS y datos comunes suman 1.586. La meta del 80 % exige un máximo de 587 tokens para toda la tienda frente a esta referencia. Priorizar un sistema de diseño reutilizable y medir también React con las mismas facilidades. Declarar el coste de crear esos recursos y cuántas veces se reutilizan. Los precios, nombres y reglas específicas deben contabilizarse simétricamente.
 
-Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 531 al leer el archivo. El 87,8 % se aplica exclusivamente a esa consulta. El resumen omite expresiones y contenido visual. Incluir lecturas posteriores en la evaluación del agente.
+Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 509 al leer el archivo. El 87,2 % se aplica exclusivamente a esa consulta. El resumen omite expresiones y contenido visual. Incluir lecturas posteriores en la evaluación del agente.
 
 [Reproducción y límites](../bench/storefront/README.md) · [Sintaxis experimental](SPEC.md#experimental-ui-directives)
 
@@ -38,9 +38,9 @@ Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 531 a
 | C17 | 500 llamadas y otras 500 ediciones con mutaciones de imports frente a una instancia fría | Grafo persistente e invalidación selectiva en proyectos diversos |
 | C18 | Caché de AST en playground, preview y LSP | LSP incremental, cancelación y perfiles de latencia |
 | C19 | Se conserva el paso opcional compact-flags | Nuevas optimizaciones seguras de IR y medición de renders |
-| C20 | Contexto por esquema, revisión y paginación por bytes | Presupuesto específico por tokenizador |
+| C20 | Fragmentos por componente, contexto por esquema, revisión y paginación por bytes | Presupuesto específico por tokenizador |
 | C21 | Posiciones y diagnósticos diferenciales | Correcciones locales |
-| C22 | Edición por lotes con revisión, estado y reversión ante errores | Edición por AST y recuperación tras caída |
+| C22 | Parches unificados por rango y edición por lotes con revisión, estado y reversión ante errores | Edición por AST y recuperación tras caída |
 | C23 | Piloto local de OpenCode sin éxitos en ninguno de los dos lenguajes | Ensayos con éxitos comparables y controles reutilizables |
 | C24 | Documentación y ejemplos bilingües de resultados | Migración completa, ABI, publicación y validación multiplataforma |
 

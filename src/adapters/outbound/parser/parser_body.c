@@ -5,6 +5,8 @@ Node *parser_parse_body(Parser *p) {
     parser_advance(p);
     Node *container = node_create(NODE_ROOT, NULL, 0, 0);
     while (parser_peek(p).type != TOKEN_DEDENT && parser_peek(p).type != TOKEN_EOF) {
+      if (parser_match(p, TOKEN_NEWLINE)) continue;
+      if (parser_ui_group(p, container)) continue;
       Node *child = parser_parse_stmt(p);
       if (child) {
         node_add_child(container, child);
