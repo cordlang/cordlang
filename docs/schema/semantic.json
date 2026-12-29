@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "design": [
+    "@panel | @banner — section with children",
+    "@stack | @tiles | @toolbar — vertical, responsive grid or wrapping row",
+    "@badge \"Text\" — inline label",
+    "Override --cord-gap, --cord-pad, --cord-tile, --radius and theme colors via CSS"
+  ],
+  "state": [
+    "state count=0,open=false",
+    "@step count 1 \"Add\" — positive integer up to 99999",
+    "@toggle open \"Toggle\" — flip a boolean",
+    "Use declared state. Each action emits one button click setter"
+  ],
+  "forms": [
+    "state email=\"\"",
+    "@short invalid email 3 — computed before markup, trimmed minimum length",
+    "@field email \"Email\" email required — inside a form",
+    "@alert invalid \"Too short\"",
+    "@submit \"Save\" — primary submit button"
+  ],
+  "collections": [
+    "@search visible rows query title category — computed before markup",
+    "@basket selected total rows bag code price — before markup, unique one-character codes and numeric prices",
+    "@table item visible id title \"Name\" price \"Price\" — markup with stable row key",
+    "@status rowsLoading \"Loading\""
+  ]
+}

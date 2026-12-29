@@ -62,8 +62,12 @@ typedef enum {
   NODE_FOREIGN, /* foreign Comp: value=Name; attrs react/svelte/vue/solid = module */
 } NodeType;
 
+typedef enum { ACTION_NONE, ACTION_INCREMENT, ACTION_TOGGLE } StateAction;
+
 typedef struct Node {
   unsigned int magic;
+  StateAction action;
+  char *state_target;
   NodeType type;
   struct Node **children;
   size_t children_len;

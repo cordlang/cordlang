@@ -4,10 +4,9 @@ def Shop
   fetch beans="/beans.json" cache=120 retries=2
   @search visible beans q name region notes
   computed empty=beans && !visible.length
-  computed lines=(beans||[]).filter(b=>bag.includes(b.code))
-  computed total=lines.reduce((sum,b)=>sum+b.price*(bag.split(b.code).length-1),0)
-  computed short=name.trim().length<3
-  computed badAddress=address.trim().length<8
+  @basket lines total beans bag code price
+  @short short name 3
+  @short badAddress address 8
   computed result=short||badAddress?1:2
   computed tried=status===1
   computed done=status===2
@@ -50,7 +49,7 @@ def Shop
               if tried
                 @alert short "Escribe tu nombre completo"
                 @alert badAddress "Completa tu dirección"
-              btn "Confirmar pedido" type=submit variant=primary
+              @submit "Confirmar pedido"
           else
             p "Elige un café para empezar."
     footer "Loma · 250 g por bolsa · Precios en COP · Tienda de demostración"

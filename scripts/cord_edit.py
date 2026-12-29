@@ -46,37 +46,85 @@ def component(files, name):
     return matches[0]
 
 
-def patch(root, rev, files, name, op, apply):
-    if not rev == op['revision']:
-        raise ValueError('Stale project revision')
+def edit(files, name, op):
     path, original, start, stop = component(files, name)
     block = original[start:stop]
-    old, new = op['before'], op['after']
-    if not old or block.count(old) != 1:
-        raise ValueError('Expected one exact match inside the component')
-    edited = original[:start] + block.replace(old, new, 1) + original[stop:]
-    updated = {**files, path: edited.encode()}
-    component(updated, name)
+    kind = op.get('kind', 'replace')
+    if kind == 'state':
+        key = op['state']
+        if not re.fullmatch(r'[A-Za-z_]\w*', key, re.ASCII):
+            raise ValueError('Invalid state name')
+        def literal(value):
+            if type(value) not in (bool, int, str) or (type(value) is int and value < 0):
+                raise ValueError('Expected a string, boolean or nonnegative integer')
+            if isinstance(value, str) and any(c in value for c in '"\\\r\n'):
+                raise ValueError('Escaped state values need an explicit edit')
+            return json.dumps(value, ensure_ascii=False)
+        pattern = re.compile(r'^(\s*state[ \t]+)' + key + '=' +
+                             re.escape(literal(op['before'])) + r'(?=[ \t]*\r?$)', re.M)
+        block, count = pattern.subn(lambda m:m[1]+key+'='+literal(op['after']),block)
+        if count != 1:
+            raise ValueError('Expected one standalone state declaration')
+    elif kind == 'replace':
+        old, new = op['before'], op['after']
+        if not isinstance(old,str) or not isinstance(new,str) or not old or block.count(old) != 1:
+            raise ValueError('Expected one exact match inside the component')
+        block = block.replace(old,new,1)
+    else:
+        raise ValueError('Unknown edit kind')
+    updated = {**files,path:(original[:start]+block+original[stop:]).encode()}
+    _, _, first, last = component(updated, name)
+    if first != start or last != start+len(block):
+        raise ValueError('Edit crosses a component boundary')
+    return updated
+
+
+def replace(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        tmp = Path(stream.name)
+        stream.write(data)
+    try:
+        shutil.copymode(path,tmp)
+        os.replace(tmp,path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def patch(root, rev, files, name, op, apply):
+    if rev != op['revision']:
+        raise ValueError('Stale project revision')
+    ops = op.get('edits',[op])
+    if not isinstance(ops,list) or not ops or not all(isinstance(e,dict) for e in ops):
+        raise ValueError('Expected nonempty edits array')
+    updated = files
+    for item in ops:
+        updated = edit(updated,item.get('component',name),item)
     with tempfile.TemporaryDirectory() as folder:
         for file, data in updated.items():
             dest = Path(folder) / file
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data)
         validate(folder)
-    print(''.join(difflib.unified_diff(original.splitlines(True), edited.splitlines(True),
-                                       str(path), str(path), n=1)))
-    if apply:
-        target = root / path
-        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
-            temp = Path(stream.name)
-            stream.write(updated[path])
-        try:
-            shutil.copymode(target, temp)
-            if snapshot(root)[0] != rev:
-                raise ValueError('Project changed during validation')
-            os.replace(temp, target)
-        finally:
-            temp.unlink(missing_ok=True)
+    changed = [p for p in files if files[p] != updated[p]]
+    for path in changed:
+        print(''.join(difflib.unified_diff(files[path].decode().splitlines(True),
+              updated[path].decode().splitlines(True),str(path),str(path),n=1)))
+    if not apply:
+        return
+    if snapshot(root)[0] != rev:
+        raise ValueError('Project changed during validation')
+    written = []
+    try:
+        for path in changed:
+            if (root/path).read_bytes() != files[path]:
+                raise ValueError('Concurrent source edit')
+            replace(root/path,updated[path])
+            written.append(path)
+    except BaseException:
+        for path in reversed(written):
+            if (root/path).read_bytes() == updated[path]:
+                replace(root/path,files[path])
+        raise
 
 
 def validate(folder):

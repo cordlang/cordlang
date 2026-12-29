@@ -2,7 +2,7 @@
 
 #include "domain/interpreter/interp.h"
 
-static int writable_field(const Parser *p, const char *name) {
+int parser_writable_field(const Parser *p, const char *name) {
   const Node *scope = p->component ? p->component : p->ast->root;
   for (size_t i = 0; i < scope->children_len; i++) {
     const Node *group = scope->children[i];
@@ -67,7 +67,7 @@ static Node *ui_directive(Parser *p, Token directive, const char *kind) {
   while (parser_match(p, TOKEN_NEWLINE)) {}
   if (parser_peek(p).type == TOKEN_INDENT)
     parser_fail(p, "UI directives cannot contain children", line, col);
-  if (field && !writable_field(p, name))
+  if (field && !parser_writable_field(p, name))
     parser_fail(p, "Declare writable state before @field", id.line, id.col);
   return root;
 }
@@ -87,10 +87,21 @@ Node *parser_parse_stmt(Parser *p) {
     if (parser_peek(p).type == TOKEN_IDENTIFIER) {
       Token id = parser_peek(p);
       char *idk = parser_token_str(id);
+      if (idk && (!strcmp(idk,"step") || !strcmp(idk,"toggle"))) {
+        int toggle = !strcmp(idk,"toggle");
+        free(idk);
+        return parser_action(p, toggle);
+      }
+      Node *surface = idk ? parser_surface(p, idk) : NULL;
+      if (surface) { free(idk); return surface; }
       if (idk && !strcmp(idk, "search")) {
         parser_fail(p, "@search belongs directly inside def", id.line, id.col);
         free(idk);
         return NULL;
+      }
+      if (idk && !strcmp(idk, "submit")) {
+        free(idk);
+        return parser_submit(p);
       }
       if (idk && !strcmp(idk, "table")) {
         free(idk);

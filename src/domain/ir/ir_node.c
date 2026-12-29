@@ -1,4 +1,4 @@
-#include "domain/ir/ir.h"
+#include "domain/ir/ir_internal.h"
 #include "domain/expressions/expr.h"
 #include <stdlib.h>
 #include <string.h>
@@ -9,8 +9,17 @@ char *ir_xstrdup(const char *s) {
 
 IrNode *ir_node_create(IrKind kind, const char *name, const char *value,
                               const char *value2, int line, int col,
-                              const char *file) {
-  IrNode *n = calloc(1, sizeof(IrNode));
+                              IrProgram *program) {
+  struct IrBlock *pool = program->blocks;
+  if (!pool || pool->used == sizeof pool->nodes / sizeof pool->nodes[0]) {
+    struct IrBlock *next = calloc(1, sizeof *next);
+    if (!next) abort();
+    next->next = pool;
+    program->blocks = pool = next;
+    program->reserved_bytes += sizeof *next;
+  }
+  IrNode *n = &pool->nodes[pool->used++];
+  program->node_count++;
   if (!n) return NULL;
   n->kind = kind;
   n->name = ir_xstrdup(name);
@@ -18,7 +27,7 @@ IrNode *ir_node_create(IrKind kind, const char *name, const char *value,
   n->value2 = ir_xstrdup(value2);
   n->line = line;
   n->col = col;
-  n->file = ir_xstrdup(file);
+  n->file = program->entry_file;
   n->origin = NULL;
   n->cap = 4;
   n->kids = calloc(n->cap, sizeof(IrNode *));
@@ -53,8 +62,6 @@ static void ir_node_free(IrNode *n) {
   free(n->name);
   free(n->value);
   free(n->value2);
-  free(n->file);
-  free(n);
 }
 
 void ir_free_node(IrNode *n) { ir_node_free(n); }

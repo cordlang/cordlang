@@ -109,6 +109,9 @@ static void dump_node(DumpBuf *b, const IrNode *n, int depth) {
     case IR_EVENT:
       db_printf(b, " @%s = %s", n->name ? n->name : "?",
                 n->value ? n->value : "?");
+      if (n->action != ACTION_NONE)
+        db_printf(b, " [%s read=%s write=%s]", n->action == ACTION_TOGGLE ? "toggle" : "increment",
+                  n->value2, n->value2);
       break;
     case IR_ATTR:
       db_printf(b, " %s = %s", n->name ? n->name : "?",

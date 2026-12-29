@@ -1,6 +1,8 @@
+#include "adapters/outbound/backends/shared/semantic_css.h"
 #include "adapters/outbound/backends/esm/esm_css_internal.h"
 
 const char *esm_base_css_main =
+    CORD_SEMANTIC_CSS
     "/* Cordlang preview base — generated, no Tailwind */\n"
     "*, *::before, *::after { box-sizing: border-box; }\n"
     "html { -webkit-text-size-adjust: 100%; }\n"

@@ -72,3 +72,20 @@ with tempfile.TemporaryDirectory() as folder:
         a, b = run(compact,*args), run(expanded,*args)
         assert a == b and 'row.price' in a and 'scope' in a and 'scope={col}' not in a, (target,a,b)
     print('PASS scale, duplicate detection and compact UI parity')
+
+    actions = ('def App\n  state open=false,count=0\n  @stack\n    @tiles\n'
+               '      @panel\n        @badge "New"\n        @toolbar\n'
+               '          @toggle open "Toggle"\n          @step count 1 "Add"\n'
+               '    @banner\n      @submit "Save"\n')
+    ir = run(actions,'compile','--ir')
+    assert 'increment read=count write=count' in ir and 'toggle read=open write=open' in ir
+    for target in ('react','svelte','vue','esm'):
+        out = run(actions,'compile','--backend',target)
+        for marker in ('cord-ui-panel','cord-ui-stack','cord-ui-badge','cord-ui-tiles',
+                       'cord-ui-toolbar','cord-ui-banner','setCount(count + 1)','setOpen(!open)','Save'):
+            assert marker in out, (marker,target,out)
+    run('def App\n  @step missing 1 "Go"\n','check',error='declared state')
+    run('def App\n  @short bad name 0\n','check',error='length')
+    run('def App\n  @basket x x rows bag id price\n','check',error='must differ')
+    run('def App\n  @panel class=foo\n','check',error='custom class')
+    print('PASS semantic containers, state actions and diagnostics')

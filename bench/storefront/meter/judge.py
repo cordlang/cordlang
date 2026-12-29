@@ -1,6 +1,7 @@
 """Container entrypoint. Accept fixed slots only, run the same React browser tests."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -20,6 +21,12 @@ def run(cmd, cwd):
         raise ValueError(result.stdout[-900:])
 
 
+def require_components(data):
+    for slot, name in [('page','Shop'),('component','Coffee')]:
+        if not re.search(r'^def[ \t]+' + name + r'[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]+\S', data[slot], re.M):
+            raise ValueError('Expected a complete definition with an indented body for ' + name)
+
+
 def judge(target, data, work):
     # The image contains an empty scaffold, shared public assets and no solutions.
     project = work / 'project'
@@ -27,6 +34,7 @@ def judge(target, data, work):
     react = project / 'dist/react'
     shutil.copytree(BASE / 'node_modules', react / 'node_modules', symlinks=True)
     if target == 'cord':
+        require_components(data)
         for slot, file in [('entry','app.cord'), ('page','pages/Shop.cord'),
                            ('component','components/Coffee.cord')]:
             dest = project / 'src' / file

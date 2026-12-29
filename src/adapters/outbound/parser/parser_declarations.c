@@ -112,6 +112,11 @@ Node *parser_parse_def(Parser *p) {
       if (next.type == TOKEN_IDENTIFIER && next.len == 6 && !memcmp(next.start, "search", 6)) {
         parser_advance(p);
         directive = parser_search(p);
+      } else if (next.type == TOKEN_IDENTIFIER &&
+                 ((next.len == 6 && !memcmp(next.start, "basket", 6)) ||
+                  (next.len == 5 && !memcmp(next.start, "short", 5)))) {
+        parser_advance(p);
+        directive = parser_derived(p, def);
       } else {
         directive = parser_parse_stmt(p);
       }

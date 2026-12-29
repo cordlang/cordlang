@@ -5,11 +5,11 @@ IrProgram *ir_from_ast(Node *ast_root, const char *entry_file) {
   if (!ast_root) return NULL;
   IrProgram *program = calloc(1, sizeof(IrProgram));
   if (!program) return NULL;
-  program->entry_file = entry_file;
+  program->entry_file = ir_xstrdup(entry_file);
   program->origin_ast = NULL;
-  program->root = ir_convert_node(ast_root, entry_file);
+  program->root = ir_convert_node(ast_root, program);
   if (!program->root) {
-    free(program);
+    ir_free(program);
     return NULL;
   }
   return program;
@@ -18,5 +18,11 @@ IrProgram *ir_from_ast(Node *ast_root, const char *entry_file) {
 void ir_free(IrProgram *program) {
   if (!program) return;
   ir_free_node(program->root);
+  while (program->blocks) {
+    struct IrBlock *next = program->blocks->next;
+    free(program->blocks);
+    program->blocks = next;
+  }
+  free(program->entry_file);
   free(program);
 }
