@@ -41,3 +41,17 @@ body{margin:0;background:#faf7ef;color:#24382b;font:16px/1.45 system-ui,sans-ser
 @media(max-width:820px){.shop .workspace{grid-template-columns:1fr}.shop aside{position:static}.shop header span{display:none}.shop .hero h1{max-width:62%}.shop .hero p{max-width:65%}}
 @media(max-width:560px){.shop .tools{align-items:stretch;flex-direction:column}.shop .tools input{max-width:none}.shop .catalog{grid-template-columns:1fr}.shop .pouch b{font-size:44px}.shop .hero:after{background-position:28px 0}.shop .hero h1{max-width:80%}}
 @media(prefers-reduced-motion:reduce){.shop *{animation:none!important;transition:none!important}.shop .coffee:hover .pouch{transform:rotate(-6deg)}}
+.shop .hero{padding-block:clamp(42px,6vw,90px)}
+.shop .hero:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse 40% 62% at 90% 118%,transparent 0 13px,#fffcdf40 14px,transparent 15px);mask-image:linear-gradient(90deg,transparent 38%,black)}
+.shop .coffee{display:flex;flex-direction:column}
+.shop .buy{margin-top:auto}
+.shop .art{overflow:hidden;background:radial-gradient(ellipse 37% 9% at 53% 82%,#27190938,transparent),linear-gradient(135deg,#fff5,transparent 70%,#23110516),var(--tint)}
+.shop .pouch{position:relative;clip-path:polygon(0 0,100% 0,97% 10%,100% 100%,0 100%,3% 10%);box-shadow:inset 5px 0 6px #fff2,inset -6px 0 8px #0002}
+.shop .pouch:after{content:"";position:absolute;inset:72% 6% 3%;background:repeating-radial-gradient(ellipse at 36% 130%,transparent 0 4px,#fff9 5px,transparent 6px)}
+.shop aside{background:#fffdf7;box-shadow:0 10px 36px #3429120c,inset 0 0 0 1px #203c2f12}
+.shop .line .btn{border:0;padding:0;color:#854227;font-weight:500}
+.shop input{border-color:var(--line);background:#fff}
+.shop label input{margin-top:6px}
+.shop .tools input{padding-left:39px;background:radial-gradient(circle at 18px 19px,transparent 5px,#536453 5px 6px,transparent 7px),linear-gradient(45deg,transparent 37%,#536453 40% 60%,transparent 63%) 23px 24px/6px 6px no-repeat,#fff}
+.shop form .btn{margin-top:6px;width:100%}
+@media(max-width:560px){.shop header{height:72px}.shop .art{aspect-ratio:1.45}.shop .pouch{width:36%}}

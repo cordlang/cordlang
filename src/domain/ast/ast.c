@@ -74,6 +74,7 @@ void node_free(Node *node) {
   free(node->children);
   free(node->value);
   free(node->value2);
+  free(node->state_target);
   node->magic = 0;
   free(node);
 }
@@ -81,6 +82,8 @@ void node_free(Node *node) {
 Node *node_clone(const Node *node) {
   node_validate((Node *)node);
   Node *n = node_create(node->type, node->value, node->line, node->col);
+  n->action = node->action;
+  if (node->state_target) n->state_target = strdup(node->state_target);
   if (node->value2) {
     n->value2 = strdup(node->value2);
     if (!n->value2) ast_oom("node_clone value2");

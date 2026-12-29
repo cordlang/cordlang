@@ -32,6 +32,7 @@ jobs:
         run: |
           python -B bench/storefront/meter/test_meter.py
           node bench/compare/roundtrip.cjs
+          node bench/storefront/patches.cjs | tee results/patches.jsonl
           node bench/storefront/count.cjs --manifest | tee results/source.jsonl
           python bench/storefront/profile.py > results/timing.json
           echo '## Loma · source tokens only' >> "$GITHUB_STEP_SUMMARY"
@@ -42,6 +43,7 @@ jobs:
         run: |
           set -o pipefail
           python bench/storefront/check.py | tee results/browser.log
+          python -B bench/storefront/edits.py > results/edits.jsonl
       - name: Save source, build and browser evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

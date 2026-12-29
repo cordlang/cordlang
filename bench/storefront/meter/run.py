@@ -47,7 +47,7 @@ def Demo
     form @submit=setCount(count+1)
       @field q "Query" required
       btn "Send" type=submit
-Use one-line JS in computed, simple names after if, else on its own line. No JSX. HTML tags take class=name and text in double quotes. @field mail "Email" email required binds declared state. Pass props as Coffee item=row update=setCount. State setters are named setX for x. Use computed names for complex conditions. Declare all state and computed before markup."""
+Use one-line JS in computed, simple names after if, else on its own line. No JSX. HTML tags take class=name and text in double quotes. @field mail "Email" email required binds declared state. Pass props as Coffee item=row update=setCount. State setters are named setX for x. Use computed names for complex conditions. Declare all state and computed before markup. Use @basket lines total beans bag code price for selected rows and sum when bag is a string of one-character product codes. Use @short invalid name 3 for trimmed length below three. @submit "Send" creates a primary submit button."""
 
 
 def opencode(model, text, logfile):

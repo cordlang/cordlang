@@ -13,7 +13,4 @@ def Coffee
       p=bean.notes
     div.buy
       strong "$#{bean.price}"
-      if count
-        btn "Añadir (#{count})" variant=primary @click=update(bag.concat(bean.code))
-      else
-        btn "Añadir" variant=outline @click=update(bag.concat(bean.code))
+      @counted count "Añadir" @click=update(bag.concat(bean.code))

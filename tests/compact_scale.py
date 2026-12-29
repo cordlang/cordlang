@@ -72,3 +72,47 @@ with tempfile.TemporaryDirectory() as folder:
         a, b = run(compact,*args), run(expanded,*args)
         assert a == b and 'row.price' in a and 'scope' in a and 'scope={col}' not in a, (target,a,b)
     print('PASS scale, duplicate detection and compact UI parity')
+
+    actions = ('def App\n  state open=false,count=0\n  @stack\n    @tiles\n'
+               '      @panel\n        @badge "New"\n        @toolbar\n'
+               '          @toggle open "Toggle"\n          @step count 1 "Add"\n'
+               '    @banner\n      @submit "Save"\n')
+    ir = run(actions,'compile','--ir')
+    assert 'increment read=count write=count' in ir and 'toggle read=open write=open' in ir
+    for target in ('react','svelte','vue','esm'):
+        out = run(actions,'compile','--backend',target)
+        for marker in ('cord-ui-panel','cord-ui-stack','cord-ui-badge','cord-ui-tiles',
+                       'cord-ui-toolbar','cord-ui-banner','setCount(count + 1)','setOpen(!open)','Save'):
+            assert marker in out, (marker,target,out)
+    run('def App\n  @step missing 1 "Go"\n','check',error='declared state')
+    run('def App\n  @short bad name 0\n','check',error='length')
+    run('def App\n  @basket x x rows bag id price\n','check',error='must differ')
+    run('def App\n  @panel class=foo\n','check',error='custom class')
+    print('PASS semantic containers, state actions and diagnostics')
+
+    common = ('def Product\n  props name\n  p=name\ndef App\n'
+              '  state name="",mail="",qty=0\n  fetch data="/items"\n  computed none=!data\n  main\n')
+    grouped = common + ('    @feedback data "Wait" "Error" none "Empty"\n'
+                        '    Product :name\n    form\n'
+                        '      @fields required name "Name" mail:email "Email"\n'
+                        '      @counted qty "Add" @click=setQty(qty+1)\n')
+    long = common + ('    @status dataLoading "Wait"\n    @alert dataError "Error"\n'
+                     '    @status none "Empty"\n    Product name=name\n    form\n'
+                     '      @field name "Name" required\n      @field mail "Email" email required\n'
+                     '      if qty\n        btn "Add (#{qty})" variant=primary @click=setQty(qty+1)\n'
+                     '      else\n        btn "Add" variant=outline @click=setQty(qty+1)\n')
+    run(grouped,'check')
+    for target in ('react','svelte','vue','esm'):
+        args = ('compile','--backend',target)
+        assert run(grouped,*args)==run(long,*args),target
+    for body,msg in [('@fields required','at least one field'),
+                     ('@fields x "A"','writable state'),
+                     ('@fields mail:phone "A"','Expected :email'),
+                     ('@fields name "A" name "B"','Duplicate field'),
+                     ('@feedback missing "Wait" "Error"','Declare fetch'),
+                     ('@feedback data "Wait"','loading and error'),
+                     ('@counted qty "Add" @submit=save','@click'),
+                     ('@counted qty "Add" @click=setQty(qty','Unbalanced'),
+                     ('Product :name=value','forwarded prop')]:
+        run(common+'    '+body+'\n','check',error=msg)
+    print('PASS grouped UI parity and invalid directives')

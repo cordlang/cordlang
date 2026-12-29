@@ -492,3 +492,5 @@ Roadmap: [`docs/ROADMAP.md`](./ROADMAP.md) — Horizonte A3 + histórico Fase E.
 ## Storefront integration
 
 The scaffold loads public/site.css when present. Class names, responsive columns, literal component variants, required inputs, ARIA and data attributes are emitted alongside reactive $derived expressions. [Example and test instructions](../bench/storefront/README.md).
+
+See [grouped UI directives](SPEC.md#grouped-ui-directives) for shared form, feedback, button and prop syntax.

@@ -5,6 +5,8 @@ Node *parser_parse_body(Parser *p) {
     parser_advance(p);
     Node *container = node_create(NODE_ROOT, NULL, 0, 0);
     while (parser_peek(p).type != TOKEN_DEDENT && parser_peek(p).type != TOKEN_EOF) {
+      if (parser_match(p, TOKEN_NEWLINE)) continue;
+      if (parser_ui_group(p, container)) continue;
       Node *child = parser_parse_stmt(p);
       if (child) {
         node_add_child(container, child);
@@ -90,4 +92,31 @@ Node *parser_parse_element(Parser *p) {
   }
 
   return element;
+}
+
+Node *parser_surface(Parser *p, const char *name) {
+  static const struct { const char *name, *tag; } surfaces[] = {
+    {"panel","section"}, {"stack","div"}, {"tiles","div"},
+    {"toolbar","div"}, {"banner","section"}, {"badge","span"}
+  };
+  for (size_t i = 0; i < sizeof surfaces / sizeof surfaces[0]; ++i) {
+    if (strcmp(name, surfaces[i].name)) continue;
+    Node *el = parser_parse_element(p);
+    free(el->value);
+    el->value = strdup(surfaces[i].tag);
+    char cls[48];
+    snprintf(cls, sizeof cls, "cord-ui-%s", name);
+    for (size_t j = 0; j < el->children_len; ++j) {
+      Node *a = el->children[j];
+      if (a->type == NODE_ATTR && a->value && !strcmp(a->value, "class")) {
+        parser_fail(p, "Wrap a semantic container to add a custom class", a->line, a->col);
+        return el;
+      }
+    }
+    Node *attr = node_create(NODE_ATTR, "class", el->line, el->col);
+    attr->value2 = strdup(cls);
+    node_add_child(el, attr);
+    return el;
+  }
+  return NULL;
 }

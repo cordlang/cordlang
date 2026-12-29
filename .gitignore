@@ -55,3 +55,6 @@ credentials.json
 # Local inference
 *.gguf
 /loma-run-*/
+
+# Python script caches
+__pycache__/

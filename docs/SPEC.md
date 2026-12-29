@@ -234,3 +234,34 @@ Use `cordlang ai context --forms` for a short reminder and `cordlang ai inspect 
 - In markup, `@table item items id name "Name" price "Price"` renders rows keyed by item.id and column headers with scope="col".
 - Use `section.shop` for `section class=shop`. The shorthand also supports div, main, grid, row, col and article.
 - Set `CORDLANG_PROFILE=1` during native compilation to print CPU clock ticks by phase on stderr.
+
+### Experimental semantic UI, version 1
+
+```cord
+def Example
+  state open=false,count=0
+  @stack
+    @banner
+      h1 "Inventory"
+    @tiles
+      @panel
+        @badge "New"
+        @toolbar
+          @toggle open "Details"
+          @step count 1 "Add"
+```
+
+These directives expand to native elements and scoped classes. Containers accept child markup. Avoid explicit class attributes on the containers. Customize theme tokens and spacing through CSS as listed in [the schema](schema/semantic.json). The two actions require declared local state. Use booleans for toggles and numbers for increments. Use one event per button. Updates use the same snapshot semantics as explicit setter calls. The IR dump records the state read and written by each compact action.
+
+Before markup, `@short invalid name 3` tests trimmed length against a positive integer. Inside a form, `@submit "Save"` emits a primary submit button. The `@basket selected total products bag code price` declaration derives selected rows and their total in source order. It requires unique single-character product codes, numeric prices and a string holding one code per unit. Keep explicit keyed data structures for arbitrary identifiers.
+
+Existing explicit markup remains supported. No WASM exports changed. Native embedders must rebuild with the updated AST and IR headers. IR nodes now share a program-owned source path and node pool. Do not free individual nodes or file pointers directly. Release the program with ir_free before releasing its AST.
+
+## Grouped UI directives
+
+These experimental forms lower to ordinary sibling nodes before IR generation. No additional container is emitted.
+
+- `@fields required name "Name" email:email "Email"` emits two labeled, bound inputs. Declare distinct writable state first. Omit the leading `required` to make the group optional. Text is the default type.
+- `@feedback rows "Loading" "Failed" empty "No results"` requires an earlier fetch named rows. It tests rowsLoading for status and rowsError for alert. The optional final pair adds an independent status condition, so define empty to exclude loading and error states.
+- `@counted qty "Add" @click=setQty(qty+1)` emits a primary button labeled `Add (#{qty})` for a truthy quantity and an outline button labeled `Add` otherwise. Both use the same action.
+- On component calls, `Coffee :bean :bag` forwards `bean=bean bag=bag`. Use explicit assignments for renamed props.

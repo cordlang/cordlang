@@ -7,6 +7,16 @@ const id = '[A-Za-z_]\\w{0,62}';
 const search = new RegExp('^( *)@search ('+id+') ('+id+') ('+id+') ((?:'+id+' )*'+id+')$');
 
 function expand(line) {
+  const basket = /^( *)@basket (\w+) (\w+) (\w+) (\w+) (\w+) (\w+)$/.exec(line);
+  if (basket) {
+    const [,pad,rows,total,items,bag,key,price] = basket;
+    const b = bag === 'b' ? 'item' : 'b', sum = bag === 'sum' ? 'acc' : 'sum';
+    return pad+'computed '+rows+'=('+items+'||[]).filter('+b+'=>'+bag+'.includes('+b+'.'+key+'))\n'+
+      pad+'computed '+total+'='+rows+'.reduce(('+sum+','+b+')=>'+sum+'+'+b+'.'+price+
+      '*('+bag+'.split('+b+'.'+key+').length-1),0)';
+  }
+  line = line.replace(/^( *)@short (\w+) (\w+) (\d+)$/, '$1computed $2=$3.trim().length<$4')
+    .replace(/^( *)@submit ("[^"]+")$/, '$1btn $2 type=submit variant=primary');
   const match = search.exec(line);
   if (!match) return line.replace(short, '$1$2 class=$3');
   const [,pad,name,source,query,fields] = match;

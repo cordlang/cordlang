@@ -132,3 +132,106 @@ done:
   free(query);
   return computed;
 }
+
+/* Derived selections retain the source order. The bag holds one character per unit. */
+static Node *derived(Token t, const char *name, const char *expr) {
+  Node *n = node_create(NODE_COMPUTED_DECL, name, t.line, t.col);
+  n->value2 = strdup(expr);
+  return n;
+}
+
+Node *parser_derived(Parser *p, Node *def) {
+  Token t = parser_advance(p);
+  int basket = t.len == 6;
+  char *v[6] = {0};
+  Node *result = NULL;
+  int count = basket ? 6 : 2;
+  for (int i = 0; i < count; i++) {
+    v[i] = identifier(p);
+    if (!v[i]) goto cleanup;
+  }
+  char expr[1024];
+  if (!basket) {
+    Token min = parser_peek(p);
+    if (!parser_consume(p, TOKEN_NUMBER, "Expected a minimum length")) goto cleanup;
+    if (!min.len || min.len > 5 || min.start[0] == '0' ||
+        strspn(min.start, "0123456789") != min.len || !strcmp(v[0], v[1])) {
+      parser_fail(p, "Expected distinct names and length 1..99999", t.line, t.col);
+      goto cleanup;
+    }
+    if (!finish(p)) goto cleanup;
+    snprintf(expr, sizeof expr, "%s.trim().length<%.*s", v[1], (int)min.len, min.start);
+    result = derived(t, v[0], expr);
+  } else {
+    for (int i = 0; i < 4; i++)
+      for (int j = 0; j < i; j++)
+        if (!strcmp(v[i], v[j])) {
+          parser_fail(p, "Basket names must differ", t.line, t.col);
+          goto cleanup;
+        }
+    if (!finish(p)) goto cleanup;
+    const char *item = !strcmp(v[3], "b") ? "item" : "b";
+    const char *sum = !strcmp(v[3], "sum") ? "acc" : "sum";
+    snprintf(expr, sizeof expr, "(%s||[]).filter(%s=>%s.includes(%s.%s))",
+             v[2], item, v[3], item, v[4]);
+    node_add_child(def, derived(t, v[0], expr));
+    snprintf(expr, sizeof expr, "%s.reduce((%s,%s)=>%s+%s.%s*(%s.split(%s.%s).length-1),0)",
+             v[0], sum, item, sum, item, v[5], v[3], item, v[4]);
+    result = derived(t, v[1], expr);
+  }
+cleanup:
+  for (int i = 0; i < count; i++) free(v[i]);
+  return result;
+}
+
+Node *parser_submit(Parser *p) {
+  Token t = parser_advance(p);
+  Token label = parser_peek(p);
+  if (!parser_consume(p, TOKEN_STRING, "Expected submit label") || !finish(p)) return NULL;
+  Node *btn = element(NULL, "btn", t);
+  node_add_child(btn, node_adopt(NODE_TEXT, parser_token_str(label), label.line, label.col));
+  attr(btn, "type", "submit", t);
+  attr(btn, "variant", "primary", t);
+  return btn;
+}
+
+/* Explicit click actions. Keep arbitrary user events on the existing path. */
+Node *parser_action(Parser *p, int toggle) {
+  Token t = parser_advance(p);
+  char *name = identifier(p);
+  if (!name) return NULL;
+  Token amount = parser_peek(p);
+  if (!toggle) {
+    if (!parser_consume(p, TOKEN_NUMBER, "Expected positive increment") ||
+        !amount.len || amount.len > 5 || amount.start[0] == '0' ||
+        strspn(amount.start, "0123456789") != amount.len) {
+      parser_fail(p, "Expected increment 1..99999", t.line, t.col);
+      free(name);
+      return NULL;
+    }
+  }
+  Token label = parser_peek(p);
+  if (!parser_consume(p, TOKEN_STRING, "Expected action label") || !finish(p)) {
+    free(name);
+    return NULL;
+  }
+  if (!parser_writable_field(p, name)) {
+    parser_fail(p, "Expected declared state for action", t.line, t.col);
+    free(name);
+    return NULL;
+  }
+  char expr[160];
+  int initial = toupper((unsigned char)name[0]);
+  if (toggle) snprintf(expr, sizeof expr, "set%c%s(!%s)", initial, name+1, name);
+  else snprintf(expr, sizeof expr, "set%c%s(%s+%.*s)", initial, name+1, name,
+                (int)amount.len, amount.start);
+  Node *btn = element(NULL, "btn", t);
+  attr(btn, "type", "button", t);
+  Node *event = node_create(NODE_EVENT, "click", t.line, t.col);
+  event->value2 = strdup(expr);
+  event->state_target = name;
+  event->action = toggle ? ACTION_TOGGLE : ACTION_INCREMENT;
+  node_add_child(btn, event);
+  node_add_child(btn, node_adopt(NODE_TEXT, parser_token_str(label), label.line, label.col));
+  return btn;
+}

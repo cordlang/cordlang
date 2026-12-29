@@ -269,3 +269,5 @@ Regresiones: `tests/regression/esm-attr-not-identifier/`,
 ## Storefront integration
 
 State setters are available as callback props. The preview server uses no-store. A cacheable API response is required for session reuse. [Example and test instructions](../bench/storefront/README.md).
+
+See [grouped UI directives](SPEC.md#grouped-ui-directives) for shared form, feedback, button and prop syntax.

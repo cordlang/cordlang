@@ -1,5 +1,7 @@
+const groups = require('./ui-groups.cjs');
 // Only exact canonical pairs. Leave comments, custom attributes and siblings intact.
 function rewrite(source, expand = false) {
+  if (expand) source = source.split('\n').map(groups.expand).join('\n');
   const lines = source.split('\n');
   const out = [];
   for (let i = 0; i < lines.length; i++) {
@@ -32,6 +34,6 @@ function rewrite(source, expand = false) {
     }
     out.push(line);
   }
-  return require('./collections.cjs')(out.join('\n'), expand);
+  return require('./collections.cjs')((expand ? out : groups.compact(out)).join('\n'), expand);
 }
 module.exports = rewrite;

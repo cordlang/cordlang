@@ -458,7 +458,7 @@ fi
 
 echo ""
 if command -v python3 >/dev/null 2>&1; then
-  for suite in compact_scale cord_edit; do
+  for suite in compact_scale cord_edit cord_patch; do
     if python3 "$ROOT/tests/$suite.py"; then
       passed=$((passed + 1))
     else

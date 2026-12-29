@@ -47,11 +47,12 @@ typedef enum {
 
 typedef struct IrNode {
   IrKind kind;
+  StateAction action; /* event value2 is the read/write state for explicit actions */
   char *name;  /* tag, component name, hook kind */
   char *value; /* path, expr, etc */
   char *value2;
   int line, col;
-  char *file; /* optional source file */
+  const char *file; /* interned by enclosing program */
   /* Weak pointer to the AST node that produced this IR node (not owned). */
   Node *origin;
   struct IrNode **kids;
@@ -62,7 +63,9 @@ typedef struct {
   IrNode *root; /* IR_PROJECT */
   /* Weak: AST that produced this program (not owned; caller keeps AST alive). */
   AST *origin_ast;
-  const char *entry_file;
+  char *entry_file;
+  struct IrBlock *blocks;
+  size_t node_count, reserved_bytes;
 } IrProgram;
 
 /* Convert AST root (NODE_ROOT) into IR_PROJECT tree. entry_file is optional.

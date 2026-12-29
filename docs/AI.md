@@ -198,3 +198,7 @@ over multi-line JSX with imports, hooks boilerplate, and className strings — t
 ## Storefront integration
 
 Use an explicit state declaration for each form field and validate with the generated framework builds. Reserve cache=120 retries=2 for public JSON. Use small components with variant=full and public/site.css for shared styling. [Example and test instructions](../bench/storefront/README.md).
+
+See [grouped UI directives](SPEC.md#grouped-ui-directives) for shared form, feedback, button and prop syntax.
+
+For targeted edits, use [focused patches](AI_WORKFLOW.md#focused-patches) to request only the replacement.

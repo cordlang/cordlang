@@ -192,10 +192,11 @@ char *compile_service_file_with_passes(const char *cord_path,
     clock_t emitted = clock();
     fprintf(stderr, "{\"profile_version\":1,\"ticks_per_second\":%ld,"
             "\"project\":%ld,\"config\":%ld,\"lower\":%ld,\"passes\":%ld,"
-            "\"emit\":%ld,\"bytes\":%zu}\n",
+            "\"emit\":%ld,\"bytes\":%zu,\"ir_nodes\":%zu,\"ir_pool_bytes\":%zu}\n",
             (long)CLOCKS_PER_SEC, (long)(parsed - begin),
             (long)(configured - parsed), (long)(lowered - configured),
-            (long)(transformed - lowered), (long)(emitted - transformed), strlen(out));
+            (long)(transformed - lowered), (long)(emitted - transformed), strlen(out),
+            ir ? ir->node_count : 0, ir ? ir->reserved_bytes : 0);
   }
   ir_free(ir);
   compiler_result_free(&result);
