@@ -5,233 +5,82 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Cordlang Playground</title>
   <style>
-    :root {
-      --bg: #0b1220;
-      --panel: #121a2b;
-      --text: #e8eefc;
-      --muted: #9aa8c7;
-      --accent: #5b8def;
-      --ok: #3ecf8e;
-      --err: #f07178;
-      --warn: #e0b25c;
-      --border: #243049;
-      --code: #070b14;
-      --tree: #0e1626;
+    :root{color-scheme:dark;--line:#2a3345;--ink:#e6ecf8;--soft:#9aaac2;--blue:#94bcff;--code:14px/1.8 ui-monospace,Consolas,"Liberation Mono",monospace}
+    *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#384255 transparent}
+    body{margin:0;background:#0d111a;color:var(--ink);font:14px system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column}
+    header,footer,.tree-head,.pane-label,.tabs,.file,.tab,h1,button,.actions{display:flex;align-items:center;gap:10px}
+    header,footer,.tree-head,.pane-label{justify-content:space-between}
+    header{padding:16px 22px}h1{font-size:18px;letter-spacing:-.6px;margin:0}h1 svg{width:35px}h1 span{color:var(--soft);font-weight:400}
+    button,select,input{font:inherit;border:0;background:none;color:inherit;border-radius:9px;padding:9px 12px;cursor:pointer}
+    button:hover,.file:hover,.tab:hover,select,input{background:#222b3b}
+    :focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+    select{appearance:none;padding-right:32px}
+    header label{position:relative}
+    header label:after{content:"";position:absolute;right:13px;top:40%;width:6px;height:6px;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none}
+    button.primary{background:#94bcff;color:#091935;font-weight:650;padding-inline:17px}
+    button.primary:hover{background:#b2ceff}button:active{transform:translateY(1px)}button:disabled{opacity:.55}
+    main{display:grid;grid-template-columns:228px minmax(0,1fr) minmax(0,1fr);flex:1;min-height:0;margin:0 16px;gap:10px}
+    .tree,.pane,dialog{background:#131925;border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0}
+    .tree{padding:0 9px;overflow:auto;background:#101620}
+    .tree-head,.pane-label,.tabs{height:52px;flex:none;padding:0 15px;font-size:13px;font-weight:550}
+    .tree-head{padding:0 6px 0 10px}.tree-actions{display:flex}
+    .ghost,.del,.x{padding:5px 8px;color:var(--soft);font-size:17px}
+    .file,.tab{cursor:pointer;border-radius:9px;gap:5px;min-height:38px;padding:0 5px 0 10px;color:var(--soft);font-size:13px}
+    .file.active,.tab.active{color:#bfd7ff;background:#233452}
+    .file:before,.tab:before{content:"◇";color:var(--blue);font-size:18px}
+    .name,.tab span{background:none;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;flex:1}
+    .del{opacity:0}.file:hover .del,.del:focus-visible{opacity:1}
+    details{margin:6px 0}summary{cursor:pointer;padding:7px 10px;color:var(--soft);font-size:12px}details .file{margin-left:8px}
+    .pane{display:flex;flex-direction:column}.tabs,.pane-label{border-bottom:1px solid var(--line);padding-inline:10px;overflow:auto;gap:4px}
+    .tab{flex:none;max-width:220px;min-height:34px}
+    .pane-label{padding-left:18px}.pane-label button{color:var(--blue);font-size:12px}
+    .editor{position:relative;flex:1;min-height:0}
+    pre,textarea{margin:0;tab-size:2;font:var(--code);white-space:pre;overflow:auto;padding:19px;color:#d4dff1}
+    #src,#paint{position:absolute;inset:0;width:100%;height:100%;padding-left:58px;border:0;background:transparent;resize:none}
+    #src{color:transparent;caret-color:white;outline:none}#src::selection{background:#5087dd60}
+    #paint,#nums{pointer-events:none;overflow:hidden}
+    #nums{position:absolute;padding:19px 0;text-align:right;width:40px;height:100%;color:#72819c;background:#131925}
+    .editor:focus-within{box-shadow:inset 0 0 0 1px #6080bc}
+    .out{background:#101620}#out{flex:1;color:#bccbe0}
+    .keyword{color:#b6a3ff}.string{color:#89dbb9}.number{color:#ffc98a}.symbol{color:#8fc7ff}
+    footer{padding:10px 23px;font-size:12px;color:var(--soft)}.ready{color:#7cdcb2}
+    .error,.has-error .name,.err,.diag{color:#ff9b9b}.warn{color:#f9c884}
+    #diags{max-height:30%;overflow:auto}.diag{width:100%;padding:14px;text-align:left;flex-wrap:wrap;background:#321f2b}
+    dialog{padding:24px;width:min(400px,90vw);box-shadow:0 24px 80px #0009;color:inherit}
+    dialog::backdrop{background:#030710aa;backdrop-filter:blur(5px)}
+    dialog h2{font-size:18px;margin:0 0 16px;overflow-wrap:anywhere}dialog input{width:100%;cursor:text}
+    dialog .actions{margin-top:22px;justify-content:end}
+    nav{display:none}
+    @media(hover:none){.del{opacity:1}}
+    @media(max-width:940px){
+      main{display:block;margin:0 10px}main>*{height:100%;display:none!important}
+      main[data-view="0"] .tree,main[data-view="1"] .pane:not(.out),main[data-view="2"] .out{display:flex!important;flex-direction:column}
+      nav{display:flex;margin:0 10px 10px;gap:6px}nav button{flex:1;justify-content:center;color:var(--soft)}
+      nav [aria-pressed=true]{color:var(--blue);background:#233452}
+      h1 span{display:none}header{padding:14px 10px;gap:6px}h1{font-size:15px;gap:4px}
+      .actions{gap:5px}button.primary{padding-inline:10px}footer{padding:10px}
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
-      background: radial-gradient(1000px 500px at 0% -20%, #1a2744, var(--bg));
-      color: var(--text);
-      min-height: 100vh;
-    }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem 1rem;
-      padding: 0.85rem 1.1rem;
-      border-bottom: 1px solid var(--border);
-      background: rgba(12, 18, 34, 0.85);
-      backdrop-filter: blur(8px);
-      position: sticky;
-      top: 0;
-      z-index: 2;
-    }
-    h1 { font-size: 1.05rem; margin: 0; letter-spacing: -0.02em; }
-    .tag {
-      font-size: 0.72rem;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      padding: 0.12rem 0.45rem;
-    }
-    .tag.ready { color: var(--ok); border-color: #2a5a44; }
-    .tag.err { color: var(--err); border-color: #5a2a30; }
-    select, button {
-      font: inherit;
-      font-size: 0.85rem;
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 0.35rem 0.65rem;
-      cursor: pointer;
-    }
-    button.primary {
-      background: var(--accent);
-      border-color: transparent;
-      color: #061018;
-      font-weight: 600;
-    }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    button.ghost {
-      padding: 0.2rem 0.45rem;
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-    main {
-      display: grid;
-      grid-template-columns: 220px 1fr 1fr;
-      min-height: calc(100vh - 52px);
-    }
-    @media (max-width: 1100px) {
-      main { grid-template-columns: 200px 1fr; }
-      .pane.out { grid-column: 1 / -1; min-height: 36vh; }
-    }
-    @media (max-width: 720px) {
-      main { grid-template-columns: 1fr; }
-      .tree { max-height: 28vh; border-right: 0; border-bottom: 1px solid var(--border); }
-    }
-    .tree {
-      display: flex;
-      flex-direction: column;
-      background: var(--tree);
-      border-right: 1px solid var(--border);
-      min-height: 0;
-    }
-    .tree-head, .pane-label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.4rem;
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      padding: 0.45rem 0.7rem;
-      border-bottom: 1px solid var(--border);
-    }
-    .tree-actions { display: flex; gap: 0.25rem; }
-    #files {
-      flex: 1;
-      overflow: auto;
-      padding: 0.35rem 0;
-    }
-    .file {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      width: 100%;
-      text-align: left;
-      border: 0;
-      background: transparent;
-      color: var(--text);
-      font: inherit;
-      font-size: 0.78rem;
-      font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-      padding: 0.28rem 0.7rem;
-      cursor: pointer;
-    }
-    .file:hover { background: #182338; }
-    .file.active { background: #1d2d4c; color: #fff; }
-    .file.has-error { color: var(--err); }
-    .file .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .file .del {
-      opacity: 0;
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      cursor: pointer;
-      padding: 0 0.15rem;
-      font-size: 0.85rem;
-    }
-    .file:hover .del { opacity: 1; }
-    .file .del:hover { color: var(--err); }
-    .pane {
-      display: flex;
-      flex-direction: column;
-      border-right: 1px solid var(--border);
-      min-height: 50vh;
-      min-width: 0;
-    }
-    .pane.out { border-right: none; }
-    .tabs {
-      display: flex;
-      gap: 0;
-      overflow-x: auto;
-      border-bottom: 1px solid var(--border);
-      background: #0f1728;
-    }
-    .tab {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      flex: 0 0 auto;
-      border: 0;
-      border-right: 1px solid var(--border);
-      background: transparent;
-      color: var(--muted);
-      font: inherit;
-      font-size: 0.78rem;
-      font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-      padding: 0.42rem 0.55rem 0.42rem 0.75rem;
-      cursor: pointer;
-    }
-    .tab.active { background: var(--code); color: var(--text); }
-    .tab .x {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      cursor: pointer;
-      padding: 0 0.1rem;
-      font-size: 0.85rem;
-    }
-    .tab .x:hover { color: var(--text); }
-    textarea, pre {
-      flex: 1;
-      margin: 0;
-      padding: 0.85rem 1rem;
-      border: 0;
-      background: var(--code);
-      color: var(--text);
-      font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-      font-size: 0.82rem;
-      line-height: 1.45;
-      resize: none;
-      outline: none;
-      white-space: pre;
-      overflow: auto;
-    }
-    #status {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-left: auto;
-    }
-    #status.error { color: var(--err); }
-    #diags {
-      max-height: 8rem;
-      overflow: auto;
-      background: #140e12;
-      border-top: 1px solid var(--border);
-      padding: 0.35rem 0.55rem;
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-      font-size: 0.78rem;
-      color: var(--err);
-      display: none;
-    }
-    #diags.show { display: block; }
-    .diag {
-      display: block;
-      width: 100%;
-      text-align: left;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      padding: 0.2rem 0.3rem;
-      cursor: pointer;
-    }
-    .diag:hover { background: #24151a; }
-    .diag.warn { color: var(--warn); }
-    .diag .hint { color: var(--muted); display: block; padding-left: 0.8rem; }
+    @media(forced-colors:active){#src{color:CanvasText}#paint{visibility:hidden}}
   </style>
 </head>
 <body>
   <header>
-    <h1>Cordlang Playground</h1>
-    <span id="badge" class="tag">loading…</span>
+    <h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Cordlang">
+  <title>Cordlang</title>
+  <!-- Signal Precision mark: pulse on charcoal -->
+  <rect width="64" height="64" rx="14" fill="#0c0f12"/>
+  <path d="M14 32h6l4-14 6 28 5-18 4 10h11"
+        stroke="#3DFFB5"
+        stroke-width="3.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        fill="none"/>
+  <circle cx="50" cy="32" r="3.2" fill="#3DFFB5"/>
+</svg>
+Cordlang <span>Playground</span></h1>
+    <div class="actions">
     <label>
-      <select id="backend" title="Backend">
+      <select id="backend" aria-label="Compile target">
         <option value="react">react</option>
         <option value="svelte">svelte</option>
         <option value="vue">vue</option>
@@ -241,30 +90,38 @@
         <option value="ir">ir</option>
       </select>
     </label>
-    <button id="run" class="primary" disabled>Compile</button>
-    <span id="status">Booting WASM…</span>
+    <button id="run" class="primary" disabled title="Ctrl / Cmd + Enter">▷ Compile</button>
+    </div>
   </header>
-  <main>
+  <nav aria-label="Workspace"><button>Files</button><button aria-pressed="true">Editor</button><button>Output</button></nav>
+  <main data-view="1">
     <aside class="tree">
       <div class="tree-head">
-        <span>project</span>
+        <span>Project</span>
         <span class="tree-actions">
-          <button id="add-file" class="ghost" type="button" title="Add file">+</button>
-          <button id="reset" class="ghost" type="button" title="Reset sample">reset</button>
+          <button id="add-file" class="ghost" type="button" title="Add file" aria-label="Add file">+</button>
+          <button id="reset" class="ghost" type="button" title="Reset sample" aria-label="Reset sample">↺</button>
         </span>
       </div>
       <div id="files" role="tree" aria-label="Project files"></div>
     </aside>
     <section class="pane">
       <div id="tabs" class="tabs" aria-label="Open files"></div>
-      <textarea id="src" spellcheck="false" aria-label="Cord source"></textarea>
+      <div class="editor">
+        <pre aria-hidden="true" id="paint"></pre><pre aria-hidden="true" id="nums"></pre>
+        <textarea id="src" wrap="off" autocapitalize="off" spellcheck="false" aria-label="Cord source"></textarea></div>
       <div id="diags"></div>
     </section>
     <section class="pane out">
-      <div class="pane-label">output</div>
+      <div class="pane-label">Generated code<button id="copy">Copy code</button></div>
       <pre id="out">// codegen appears here</pre>
     </section>
   </main>
+  <footer><span id="badge">Loading…</span><span id="status" role="status">Booting WASM…</span><span id="position"></span></footer>
+  <dialog><form method="dialog">
+    <h2></h2><input aria-label="File path" autocomplete="off">
+    <div class="actions"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary">Confirm</button></div>
+  </form></dialog>
 
   <script type="module">
     const ROOT = "/playground";
@@ -340,7 +197,73 @@
       return Object.keys(files).sort();
     }
 
+    const main = document.querySelector("main");
+    const views = document.querySelectorAll("nav button");
+    function view(i) {
+      main.dataset.view = i;
+      views.forEach((el,n) => el.setAttribute("aria-pressed",String(n === i)));
+      paint();
+    }
+    views.forEach((el,i) => el.onclick = () => view(i));
+    const overlay = document.querySelector("#paint");
+    const nums = document.querySelector("#nums");
+    function sync() {
+      overlay.scrollTo(srcEl.scrollLeft,srcEl.scrollTop);
+      nums.scrollTop = srcEl.scrollTop;
+      const rows = srcEl.value.slice(0,srcEl.selectionStart).split("\n");
+      document.querySelector("#position").textContent = "Ln "+rows.length+" · Col "+(rows.at(-1).length+1);
+    }
+    function highlight(el,text) {
+      const fragment = document.createDocumentFragment();
+      for (const part of text.split(/("(?:[^"\\\n]|\\.)*"|\b(?:def|state|props|route|use|layout|if|else|for|computed|fetch|return|export|const|function|import|from|let)\b|\b[A-Z]\w*|\b[0-9]+\b)/g)) {
+        if (!part) continue;
+        if (!/^["A-Z0-9]/.test(part) && /[^a-z]/.test(part)) {
+          fragment.append(part);
+          continue;
+        }
+        const node = document.createElement("span");
+        node.className = part.startsWith('"') ? "string" : /^[0-9]/.test(part) ? "number" : /^[A-Z]/.test(part) ? "symbol" : "keyword";
+        node.textContent = part;
+        fragment.append(node);
+      }
+      el.replaceChildren(fragment);
+    }
+    function paint() {
+      highlight(overlay,srcEl.value+"\n");
+      nums.textContent = srcEl.value.split("\n").map((_,i)=>i+1).join("\n");
+      sync();
+    }
+    srcEl.addEventListener("scroll",sync);
+    srcEl.addEventListener("input",paint);
+    document.addEventListener("selectionchange",sync);
+    document.addEventListener("keydown",e=>{
+      if ((e.metaKey || e.ctrlKey) && e.key==="Enter") {
+        e.preventDefault();
+        compile();
+        view(2);
+      }
+    });
+    document.querySelector("#copy").onclick = async e=>{
+      const btn=e.currentTarget;
+      try { await navigator.clipboard.writeText(out.textContent); btn.textContent="Copied"; }
+      catch { window.getSelection().selectAllChildren(out); btn.textContent="Selected"; }
+      setTimeout(()=>btn.textContent="Copy code",1600);
+    };
+    function ask(title,action,path) {
+      const box=document.querySelector("dialog");
+      const input=box.querySelector("input");
+      box.querySelector("h2").textContent=title;
+      box.querySelector(".primary").textContent=action;
+      input.hidden=path===undefined;
+      input.value=path || "";
+      box.returnValue="";
+      box.showModal();
+      if (!input.hidden) input.select();
+      return new Promise(resolve=>box.onclose=()=>resolve(box.returnValue==="ok" ? input.value : null));
+    }
+    const folded = new Set();
     function renderTree() {
+      const groups = new Map();
       filesEl.replaceChildren();
       for (const path of sortedPaths()) {
         const row = document.createElement("div");
@@ -353,7 +276,9 @@
 
         const name = document.createElement("span");
         name.className = "name";
-        name.textContent = rel(path);
+        name.textContent = rel(path).split("/").pop();
+        row.tabIndex=0;
+        row.onkeydown=e=>{if(e.target===row && e.key==="Enter") row.click()};
         name.title = path;
         row.appendChild(name);
         row.addEventListener("click", (e) => {
@@ -374,7 +299,18 @@
           });
           row.appendChild(del);
         }
-        filesEl.appendChild(row);
+        const folder=rel(path).split("/").slice(0,-1).join("/");
+        if (folder && !groups.has(folder)) {
+          const group=document.createElement("details");
+          const summary=document.createElement("summary");
+          summary.textContent=folder;
+          group.append(summary);
+          group.open=!folded.has(folder);
+          group.ontoggle=()=>{if(group.isConnected) group.open ? folded.delete(folder) : folded.add(folder)};
+          groups.set(folder,group);
+          filesEl.append(group);
+        }
+        (groups.get(folder)||filesEl).append(row);
       }
     }
 
@@ -387,6 +323,8 @@
         const label = document.createElement("span");
         label.textContent = rel(path).split("/").pop();
         label.title = path;
+        tab.tabIndex=0;
+        tab.onkeydown=e=>{if(e.target===tab && e.key==="Enter") tab.click()};
         tab.appendChild(label);
         tab.addEventListener("click", (e) => {
           if (e.target.closest(".x")) return;
@@ -409,6 +347,7 @@
 
     function renderEditor() {
       srcEl.value = files[active] ?? "";
+      paint();
       srcEl.setAttribute("aria-label", rel(active));
     }
 
@@ -422,6 +361,7 @@
       if (!Object.prototype.hasOwnProperty.call(files, path)) return;
       flushEditor();
       active = path;
+      view(1);
       if (!openTabs.includes(path)) openTabs.push(path);
       renderAll();
     }
@@ -443,14 +383,11 @@
       return path.replace(/\/{2,}/g, "/");
     }
 
-    function addFile() {
-      const raw = window.prompt(
-        "New file path (virtual, under /playground)",
-        "src/components/Hello.cord"
-      );
+    async function addFile() {
+      const raw = await ask("New project file","Create","src/components/Hello.cord");
       if (raw == null) return;
       const path = normalizePath(raw);
-      if (!path.startsWith(ROOT + "/")) {
+      if (!path.startsWith(ROOT + "/") || path.endsWith("/") || path.split("/").some(p=>p===".." || p===".")) {
         status.textContent = "path must stay under /playground";
         status.className = "error";
         return;
@@ -472,7 +409,8 @@
       scheduleCompile();
     }
 
-    function removeFile(path) {
+    async function removeFile(path) {
+      if (await ask("Remove "+rel(path)+"?", "Remove")===null) return;
       if (path === ENTRY || !Object.prototype.hasOwnProperty.call(files, path)) return;
       flushEditor();
       delete files[path];
@@ -480,7 +418,9 @@
       scheduleCompile();
     }
 
-    function resetSample() {
+    async function resetSample() {
+      if (await ask("Discard changes and restore the sample?", "Restore")===null) return;
+      folded.clear();
       files = { ...SAMPLE };
       openTabs = [ENTRY];
       active = ENTRY;
@@ -545,7 +485,7 @@
         const result = JSON.parse(json);
         showDiags(result.diagnostics || []);
         if (result.ok) {
-          out.textContent = result.code || "";
+          highlight(out,result.code || "");
           status.textContent =
             "ok · " + result.backend + " · " + Object.keys(files).length + " files";
         } else {
@@ -599,7 +539,7 @@
       }
     }
 
-    runBtn.addEventListener("click", compile);
+    runBtn.addEventListener("click", ()=>{compile();view(2)});
     backendSel.addEventListener("change", compile);
     document.getElementById("add-file").addEventListener("click", addFile);
     document.getElementById("reset").addEventListener("click", resetSample);

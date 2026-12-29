@@ -7,9 +7,9 @@ Este plan combina el estudio de rendimiento sobre 0b498eab con las propuestas de
 | Medición o200k_base | Base Cord | Cord actual | Referencia JSX | Ahorro actual frente a JSX |
 |---|---:|---:|---:|---:|
 | Interfaz | 806 | 632 | 1.353 | 53,3 % |
-| Interfaz, CSS y catálogo | 2.392 | 2.218 | 2.939 | 24,5 % |
+| Interfaz, CSS y catálogo | 2.922 | 2.748 | 3.469 | 20,8 % |
 
-La diferencia incremental es de 174 tokens. CSS y datos comunes suman 1.586. La meta del 80 % exige un máximo de 587 tokens para toda la tienda frente a esta referencia. Priorizar un sistema de diseño reutilizable y medir también React con las mismas facilidades. Declarar el coste de crear esos recursos y cuántas veces se reutilizan. Los precios, nombres y reglas específicas deben contabilizarse simétricamente.
+La diferencia incremental es de 174 tokens. CSS y datos comunes suman 2.116. La meta del 80 % exige un máximo de 693 tokens para toda la tienda frente a esta referencia. Priorizar un sistema de diseño reutilizable y medir también React con las mismas facilidades. Declarar el coste de crear esos recursos y cuántas veces se reutilizan. Los precios, nombres y reglas específicas deben contabilizarse simétricamente.
 
 Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 509 al leer el archivo. El 87,2 % se aplica exclusivamente a esa consulta. El resumen omite expresiones y contenido visual. Incluir lecturas posteriores en la evaluación del agente.
 

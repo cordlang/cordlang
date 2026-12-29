@@ -27,10 +27,10 @@ The single authored implementation in each language uses the same [CSS](cord/pub
 
 | Encoding | Cord UI | React UI | Reduction | CSS + data | Cord total | React total | Reduction |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| o200k_base | 632 | 1,353 | 53.3% | 1,586 | 2,218 | 2,939 | 24.5% |
-| cl100k_base | 653 | 1,332 | 51.0% | 1,592 | 2,245 | 2,924 | 23.2% |
+| o200k_base | 632 | 1,353 | 53.3% | 2,116 | 2,748 | 3,469 | 20.8% |
+| cl100k_base | 653 | 1,332 | 51.0% | 2,115 | 2,768 | 3,447 | 19.7% |
 
-Adding the cost of a single `cordlang ai context --mini` to Cord alone leaves **20.2%** and **18.9%** savings respectively. This is a sensitivity calculation. Neither the total bill for authoring a site nor the success rate of independent model sessions can be inferred from file lengths. A CSS-heavy site has less room for savings. Share a design system between pages and avoid resending it on each edit.
+Adding the cost of a single `cordlang ai context --mini` to Cord alone leaves **17.1%** and **16.1%** savings respectively. This is a sensitivity calculation. Neither the total bill for authoring a site nor the success rate of independent model sessions can be inferred from file lengths. A CSS-heavy site has less room for savings. Share a design system between pages and avoid resending it on each edit.
 
 ### Behavior verified
 

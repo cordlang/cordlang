@@ -4,7 +4,7 @@
 
 **Un lenguaje compacto para crear interfaces con agentes de IA.** Escribe un componente en `.cord`, valídalo en local y pruébalo sin Node.js. El mismo código permite generar un proyecto de React, Svelte 5 o Vue 3. El compilador está escrito en C y funciona sin consultar modelos de IA.
 
-[Prueba la tienda Loma](bench/storefront/README.md) · La interfaz usó 632 tokens de Cord frente a 1.353 de JSX con o200k_base. Al incluir el CSS y el catálogo compartidos, la reducción fue del 24,5 %.
+[Prueba la tienda Loma](bench/storefront/README.md) · La interfaz usó 632 tokens de Cord frente a 1.353 de JSX con o200k_base. Al incluir el CSS y el catálogo compartidos, la reducción fue del 20,8 %.
 
 ## Un contador, cuatro formas de ejecutarlo
 

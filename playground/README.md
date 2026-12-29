@@ -1,5 +1,9 @@
 # Cordlang Playground
 
+![Cordlang editor and generated React code](workspace.png)
+
+Use Ctrl or Cmd + Enter to compile. On narrow screens switch between Files, Editor and Output. Closing a tab keeps its content in memory. Reloading the page clears the virtual project.
+
 In-browser compiler (WASM) for a **multi-file** virtual project (`use` / `route`
 resolve through `cordlang_compile_project`). Build artifacts with:
 
