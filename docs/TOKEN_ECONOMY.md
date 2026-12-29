@@ -24,7 +24,7 @@ Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 531 a
 | C03 | Conjunto de rutas visitadas con hash, 1.000 imports, ciclos y diamantes | Alias entre plataformas |
 | C04 | Manifiesto de fuentes, recuentos por archivo y hashes de Loma | Incluir todos los casos y fijar entorno CI |
 | C05 | Medianas, p95, CPU por fase, nodos y bytes reservados en IR | Memoria por fase |
-| C06 | Loma y casos pequeños existentes | Corpus de reserva de 60 aplicaciones y 20 ediciones |
+| C06 | Loma, casos pequeños y 20 ediciones pareadas de compilación | Corpus de reserva de 60 aplicaciones y oráculos funcionales |
 | C07 | Arena de 64 nodos IR por bloque, validada con sanitizadores | Medir memoria total en el corpus |
 | C08 | Ruta única por programa IR y snapshots independientes | Internado, FileId y spans |
 | C09 | Lecturas y escrituras de dos acciones en IR | IR tipado de expresiones, lecturas y escrituras |
@@ -35,7 +35,7 @@ Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 531 a
 | C14 | Campos, avisos, @short y @submit | Validación de tipos, comparación con formularios React reutilizables |
 | C15 | @search y @table con clave | Tipos y estados de recursos |
 | C16 | Caché opcional de AST sin resolver en WASM | Sesión con grafo y diagnósticos persistentes |
-| C17 | Comparación de contenido y 500 llamadas WASM frente a respuestas sin caché | Secuencias de proyectos diversos e invalidación transitiva |
+| C17 | 500 llamadas y otras 500 ediciones con mutaciones de imports frente a una instancia fría | Grafo persistente e invalidación selectiva en proyectos diversos |
 | C18 | Caché de AST en playground, preview y LSP | LSP incremental, cancelación y perfiles de latencia |
 | C19 | Se conserva el paso opcional compact-flags | Nuevas optimizaciones seguras de IR y medición de renders |
 | C20 | Contexto por esquema, revisión y paginación por bytes | Presupuesto específico por tokenizador |

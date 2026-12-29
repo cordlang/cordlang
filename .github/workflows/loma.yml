@@ -42,6 +42,7 @@ jobs:
         run: |
           set -o pipefail
           python bench/storefront/check.py | tee results/browser.log
+          python -B bench/storefront/edits.py > results/edits.jsonl
       - name: Save source, build and browser evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

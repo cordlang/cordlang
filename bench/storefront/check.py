@@ -60,6 +60,7 @@ def wasm(browser):
              for p in (SHOP / 'src').rglob('*.cord')}
     with serve(ROOT / 'playground') as url:
         page.goto(url + 'cordlang.js')
+        page.on('console',lambda msg: print(msg.text) if msg.text.startswith('SESSION ') else None)
         results = page.evaluate("""async files => {
           const mod = await (await import('/cordlang.js')).default();
           const compile = mod.cwrap('cordlang_compile_project','number',['string','string','string']);
@@ -91,6 +92,41 @@ def wasm(browser):
           if (mod._cordlang_session_hits() < 500) throw Error('Cache never warmed');
           mod._cordlang_session(0);
           if (mod._cordlang_session_hits()) throw Error('Session reset failed');
+          // Alternate imports, delete/restore files and exceed the 16-entry pool.
+          // An independent WASM instance stays cold for the entire comparison.
+          const oracle = await (await import('/cordlang.js')).default();
+          const baseline = oracle.cwrap('cordlang_compile_project','number',['string','string','string']);
+          const shopPath = '/src/pages/Shop.cord';
+          const shop = files[shopPath];
+          const alt = '/src/components/Alternate.cord';
+          let failures = 0;
+          const elapsed = [];
+          mod._cordlang_session(1);
+          for (let i=0; i<500; ++i) {
+            seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+            const choice = (seed>>>8)%8, target = targets[i%4];
+            const label = String(i).padStart(4,'0');
+            files[shopPath] = choice<3 ? shop.replace('components/Coffee','components/Alternate') : shop;
+            files[key] = original.replace('loma.',label+'.');
+            files[alt] = original.replace('loma.', 'alt'+label);
+            if (choice===0) delete files[alt];
+            if (choice===3) delete files[key];
+            if (choice===4) files[key]+='  @step missing 1 "Invalid"\\n';
+            if (choice===5) files[shopPath]=shop.replace('Tu bolsa','Bag '+label);
+            const ptr = baseline('/src/app.cord',JSON.stringify(files),target);
+            let expected;
+            try { expected=oracle.UTF8ToString(ptr); }
+            finally { oracle._cordlang_free(ptr); }
+            const started=performance.now();
+            const actual=render(target);
+            elapsed.push(performance.now()-started);
+            if (actual!==expected) throw Error('Stale project at '+i);
+            if (!JSON.parse(actual).ok) failures++;
+          }
+          if (!failures || failures===500) throw Error('Expected both errors and successful edits');
+          console.log('SESSION '+JSON.stringify({edits:500,failures,hits:mod._cordlang_session_hits(),
+            p95Ms:elapsed.sort((a,b)=>a-b)[474]}));
+          mod._cordlang_session(0);
           return cold.map((raw,i) => {
             const r = JSON.parse(raw);
             return [targets[i], r.ok, r.code?.length, r.diagnostics];

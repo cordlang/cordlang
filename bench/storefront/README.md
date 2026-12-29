@@ -105,3 +105,9 @@ OpenCode 1.19.6 used a CPU-only llama.cpp endpoint on loopback with Qwen2.5-Code
 Neither task passed. Cord repeated instructions instead of defining Shop and Coffee. Both JSX submissions imported a nonexistent App.css and lacked checkout. The preflight checked Cord component bodies and bundled JSX with esbuild. Docker was unavailable and neither incomplete submission was executed. Browser and WASM results above apply to the reference implementations only.
 
 The local endpoint recorded 15,271 and 16,513 tokens respectively. OpenCode step_finish alone exposed 9,055 and 10,264 tokens, excluding automatic title generation. The local runner reports step usage only. Keep endpoint accounting separate to avoid double counting. With zero successes, reduction per successful task is undefined. This single pair provides no evidence of an 80% saving.
+
+### Maintenance checks
+
+After the browser build, run `python3 -B bench/storefront/edits.py`. Each of 20 independent edits starts from the unchanged Loma references. The script checks Cord, emits all four targets, parses the edited JSX with esbuild and prints SHA-256 hashes. These fixtures exercise source changes only. They do not count as new applications, browser passes or agent sessions.
+
+The browser suite also compares 500 deterministic project edits to a second WASM instance with sessions disabled. The sequence changes dependency paths, deletes and restores sources, exceeds cache capacity and introduces invalid actions. The SESSION line reports error responses, cache hits and p95 in milliseconds. Errors must match the uncached instance byte for byte.
