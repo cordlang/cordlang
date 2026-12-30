@@ -243,3 +243,96 @@ with tempfile.TemporaryDirectory() as temp:
         process.stdout.close()
 
 print("PASS: live preview refresh and startup recovery")
+
+with tempfile.TemporaryDirectory() as temp:
+    project = Path(temp)
+    config = write(project / "cordlang.json", json.dumps({
+        "nested":{"presets":["nested-only"]},
+        "presets":["future]value", 'quoted"preset'],
+        "name":"presets"}))
+    cli(project, "preset", "add", "icons")
+    actual = json.loads(config.read_text(encoding="utf8"))
+    assert actual == {"nested":{"presets":["nested-only"]}, "name":"presets",
+                      "presets":["future]value", 'quoted"preset', "icons"]}, actual
+    malformed = '{"presets":17,"name":"keep"}'
+    config.write_text(malformed, encoding="utf8")
+    cli(project, "preset", "add", "motion", success=False)
+    assert config.read_text(encoding="utf8") == malformed
+    config.write_text('{"nested":{"presets":["nested-only"]}}', encoding="utf8")
+    cli(project, "preset", "add", "motion")
+    assert json.loads(config.read_text(encoding="utf8"))["presets"] == ["motion"]
+
+    fresh = project / "fresh"
+    cli(project, "init", "fresh")
+    cli(fresh, "check")
+    write(fresh / "src/app.cord", 'def App\n  p "copy-marker"\n')
+    cli(fresh, "add", ".", success=False)
+    assert not (fresh / "src/vendor").exists()
+    pkg = project / "pkg"
+    write(pkg / "Thing.cord", 'def Thing\n  p "package"\n')
+    cli(fresh, "add", str(pkg))
+    assert (fresh / "src/vendor/pkg/Thing.cord").is_file()
+
+    collision = project / "collision"
+    readme = write(collision / "README.md", "keep existing readme")
+    cli(collision, "init", success=False)
+    assert readme.read_text(encoding="utf8") == "keep existing readme"
+    assert not (collision / "cordlang.json").exists()
+    # Local template discovery; conflicts must be detected before copying files.
+    write(project / "templates/local/README.md","template readme")
+    write(project / "templates/local/cordlang.json",'{"entry":"src/app.cord"}')
+    cli(collision,"init","--template","local",success=False)
+    assert readme.read_text(encoding="utf8") == "keep existing readme"
+    assert not (collision / "cordlang.json").exists()
+    cli(project,"init","not-created","--template","missing-template",success=False)
+    assert not (project / "not-created").exists()
+
+with tempfile.TemporaryDirectory() as temp:
+    project = Path(temp)
+    write(project / "cordlang.json", '{"entry":"src/app.cord"}')
+    entry = write(project / "src/app.cord", 'def App\n  p "watch-old"\n')
+    proc = subprocess.Popen([CLI,"run","react","--watch"],cwd=project,
+                            stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    lines=queue.Queue()
+    def watch_output():
+        for line in iter(proc.stdout.readline,b""):
+            lines.put(line)
+    reader=threading.Thread(target=watch_output,daemon=True)
+    reader.start()
+    try:
+        deadline=time.monotonic()+12
+        log=[]
+        while time.monotonic()<deadline and proc.poll() is None:
+            try:
+                line=lines.get(timeout=0.2)
+                log.append(line)
+                if b"watching " in line: break
+            except queue.Empty:
+                pass
+        else:
+            raise AssertionError((proc.poll(),b"".join(log)))
+        original=entry.stat()
+        entry.write_text('def App\n  p "watch-new"\n',encoding="utf8")
+        os.utime(entry, ns=(original.st_atime_ns,original.st_mtime_ns))
+        deadline=time.monotonic()+8
+        while time.monotonic()<deadline and proc.poll() is None:
+            try:
+                line=lines.get(timeout=0.2)
+                log.append(line)
+                if b"rebuilt dist/react" in line: break
+            except queue.Empty:
+                pass
+        else:
+            raise AssertionError(("same-mtime edit missed",b"".join(log)))
+        assert any("watch-new" in p.read_text(encoding="utf8")
+                   for p in (project / "dist/react/src").rglob("*.jsx"))
+    finally:
+        proc.terminate()
+        try: proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+        reader.join(timeout=1)
+        proc.stdout.close()
+
+print("PASS: project init/add/preset/watch regressions")

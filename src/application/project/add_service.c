@@ -36,46 +36,18 @@ static char *find_up(const char *start, const char *relpath) {
   return NULL;
 }
 
+static void note_cord_file(const char *abs, const char *rel, void *ud) {
+  (void)abs;
+  (void)rel;
+  *(int *)ud = 1;
+}
+
 static int dir_has_cord_files(const char *dir) {
-#ifdef _WIN32
-  char pattern[1024];
-  snprintf(pattern, sizeof(pattern), "%s\\*", dir);
-  WIN32_FIND_DATAA fd;
-  HANDLE h = FindFirstFileA(pattern, &fd);
-  if (h == INVALID_HANDLE_VALUE) return 0;
-  int found = 0;
-  do {
-    if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0)
-      continue;
-    size_t n = strlen(fd.cFileName);
-    if (n > 5 && strcmp(fd.cFileName + n - 5, ".cord") == 0) found = 1;
-    if (strcmp(fd.cFileName, "cordlang.pkg.json") == 0) found = 1;
-    if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-      char child[1024];
-      snprintf(child, sizeof(child), "%s\\%s", dir, fd.cFileName);
-      if (dir_has_cord_files(child)) found = 1;
-    }
-  } while (FindNextFileA(h, &fd));
-  FindClose(h);
+  char *manifest = fs_join(dir, "cordlang.pkg.json");
+  int found = manifest && fs_exists(manifest) && !fs_is_dir(manifest);
+  free(manifest);
+  if (!found) fs_walk_cord(dir, note_cord_file, &found);
   return found;
-#else
-  DIR *d = opendir(dir);
-  if (!d) return 0;
-  int found = 0;
-  struct dirent *ent;
-  while ((ent = readdir(d)) != NULL) {
-    if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0)
-      continue;
-    size_t n = strlen(ent->d_name);
-    if (n > 5 && strcmp(ent->d_name + n - 5, ".cord") == 0) found = 1;
-    if (strcmp(ent->d_name, "cordlang.pkg.json") == 0) found = 1;
-    char *child = fs_join(dir, ent->d_name);
-    if (child && fs_is_dir(child) && dir_has_cord_files(child)) found = 1;
-    free(child);
-  }
-  closedir(d);
-  return found;
-#endif
 }
 
 static char *read_pkg_name(const char *pkg_dir) {
@@ -156,6 +128,10 @@ int add_service_run(const char *path_or_name, int dest_lib) {
     return 1;
   }
 
+  if (!fs_exists("cordlang.json") || fs_is_dir("cordlang.json")) {
+    fprintf(stderr, "Error: not a Cordlang project (missing cordlang.json)\n");
+    return 1;
+  }
   char *src = resolve_package(path_or_name);
   if (!src) {
     fprintf(stderr, "Error: package not found: %s\n", path_or_name);
@@ -165,6 +141,11 @@ int add_service_run(const char *path_or_name, int dest_lib) {
     return 1;
   }
 
+  if (fs_path_within(src, ".")) {
+    fprintf(stderr, "Error: package source contains its installation destination\n");
+    free(src);
+    return 1;
+  }
   if (!dir_has_cord_files(src)) {
     fprintf(stderr,
             "Error: '%s' does not look like a Cord package "
@@ -187,7 +168,18 @@ int add_service_run(const char *path_or_name, int dest_lib) {
 
   const char *subdir = dest_lib ? "src/lib" : "src/vendor";
   char *dest_parent = fs_join(".", subdir);
-  if (!dest_parent) {
+  if (!dest_parent || !pkg_name || !*pkg_name ||
+      !strcmp(pkg_name, ".") || !strcmp(pkg_name, "..")) {
+    fprintf(stderr, "Error: invalid package name\n");
+    free(dest_parent);
+    free(src);
+    free(pkg_name);
+    return 1;
+  }
+  if ((fs_exists("src") && !fs_path_within(".", "src")) ||
+      (fs_exists(dest_parent) && !fs_path_within(".", dest_parent))) {
+    fprintf(stderr, "Error: installation destination is outside project\n");
+    free(dest_parent);
     free(src);
     free(pkg_name);
     return 1;
@@ -200,6 +192,13 @@ int add_service_run(const char *path_or_name, int dest_lib) {
     return 1;
   }
 
+  if (!fs_path_within(".", dest_parent)) {
+    fprintf(stderr, "Error: installation destination is outside project\n");
+    free(dest_parent);
+    free(src);
+    free(pkg_name);
+    return 1;
+  }
   char *dest = fs_join(dest_parent, pkg_name);
   free(dest_parent);
   if (!dest) {

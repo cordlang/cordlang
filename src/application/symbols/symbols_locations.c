@@ -80,8 +80,9 @@ static void walk_file_refs(Node *n, const char *path, const char *text,
   if (!n) return;
 
   if (n->type == NODE_COMPONENT_DEF && n->value && name &&
-      strcmp(n->value, name) == 0 && n->line > 0) {
-    if (include_decl)
+      strcmp(n->value, name) == 0) {
+    out->decl_count++;
+    if (include_decl && n->line > 0)
       loc_add_name(out, path, text, n->line, n->col, name, 1, 0, 0);
     if (!out->decl_path) {
       out->decl_path = strdup(path);

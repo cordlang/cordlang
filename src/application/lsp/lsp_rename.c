@@ -72,6 +72,11 @@
   if (locs.len > 1)
     qsort(locs.items, locs.len, sizeof(SymbolLoc), loc_cmp);
 
+  if (locs.decl_count != 1) {
+    symbol_loc_list_free(&locs);
+    respond_err(id, -32602, "component declaration is missing or ambiguous");
+    return;
+  }
   int rename_file = locs.decl_path && basename_stem_eq(locs.decl_path, name) &&
                     strcmp(name, new_name) != 0;
 
@@ -87,6 +92,11 @@
   }
 
   char *new_text_esc = json_escape_dup(new_name);
+  if (!new_text_esc) {
+    symbol_loc_list_free(&locs);
+    respond_err(id, -32603, "out of memory");
+    return;
+  }
   size_t cap = 4096, len = 0;
   char *out = malloc(cap);
   if (!out) {
@@ -106,7 +116,7 @@
 
   /* Group consecutive locs by path. */
   size_t i = 0;
-  int file_n = 0;
+  int file_n = 0, failed = 0;
   while (i < locs.len) {
     const char *path = locs.items[i].path;
     size_t j = i;
@@ -120,8 +130,10 @@
 
     size_t chunk_cap = 2048, chunk_len = 0;
     char *chunk = malloc(chunk_cap);
-    if (!chunk) {
+    if (!chunk || !uri_esc || !file_uri[0]) {
+      free(chunk);
       free(uri_esc);
+      failed = 1;
       break;
     }
     chunk[0] = '\0';
@@ -142,7 +154,7 @@
       if (chunk_len + il + 1 >= chunk_cap) {
         chunk_cap = (chunk_len + il + 1) * 2;
         char *nc = realloc(chunk, chunk_cap);
-        if (!nc) break;
+        if (!nc) { failed = 1; break; }
         chunk = nc;
       }
       memcpy(chunk + chunk_len, item, il);
@@ -151,6 +163,7 @@
       edit_n++;
     }
 
+    if (failed) { free(uri_esc); free(chunk); break; }
     if (edit_n > 0) {
       char header[1536];
       if (rename_file)
@@ -168,6 +181,7 @@
         if (!nbuf) {
           free(uri_esc);
           free(chunk);
+          failed = 1;
           break;
         }
         out = nbuf;
@@ -186,7 +200,7 @@
     i = j;
   }
 
-  if (rename_file && locs.decl_path) {
+  if (!failed && rename_file && locs.decl_path) {
     char old_uri[1024], new_uri[1024];
     abs_uri(locs.decl_path, old_uri, sizeof(old_uri));
     char *np = renamed_file_path(locs.decl_path, new_name);
@@ -196,6 +210,7 @@
     char *old_esc = json_escape_dup(old_uri);
     char *new_esc = json_escape_dup(new_uri);
     char item[2048];
+    if (!old_esc || !new_esc || !old_uri[0] || !new_uri[0]) failed = 1;
     snprintf(item, sizeof(item),
              "%s{\"kind\":\"rename\",\"oldUri\":\"%s\",\"newUri\":\"%s\"}",
              file_n ? "," : "", old_esc ? old_esc : "",
@@ -207,8 +222,9 @@
       cap = len + il + 4;
       char *nbuf = realloc(out, cap);
       if (nbuf) out = nbuf;
+      else failed = 1;
     }
-    if (len + il + 4 <= cap) {
+    if (!failed && len + il + 4 <= cap) {
       memcpy(out + len, item, il);
       len += il;
       out[len] = '\0';
@@ -217,14 +233,16 @@
 
   const char *tail = rename_file ? "]}" : "}}";
   size_t tl = strlen(tail);
-  if (len + tl + 1 >= cap) {
+  if (!failed && len + tl + 1 >= cap) {
     cap = len + tl + 1;
     char *nbuf = realloc(out, cap);
     if (nbuf) out = nbuf;
+    else failed = 1;
   }
-  if (len + tl + 1 <= cap) memcpy(out + len, tail, tl + 1);
+  if (!failed && len + tl + 1 <= cap) memcpy(out + len, tail, tl + 1);
 
-  respond_ok(id, out);
+  if (failed) respond_err(id, -32603, "could not construct complete rename edit");
+  else respond_ok(id, out);
   free(out);
   free(new_text_esc);
   symbol_loc_list_free(&locs);

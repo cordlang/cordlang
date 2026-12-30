@@ -125,6 +125,11 @@
   int n_extra = lsp_extra_paths(extra, MAX_DOCS);
   SymbolLocList locs;
   symbols_collect_refs(d->path, name, 1, lsp_overlay, NULL, extra, n_extra, &locs);
+  if (locs.decl_count != 1) {
+    symbol_loc_list_free(&locs);
+    respond_ok(id, "null");
+    return;
+  }
   const char *path = locs.decl_path;
   int line = locs.decl_line > 0 ? locs.decl_line - 1 : 0;
   int start = 0, end = 0;

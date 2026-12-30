@@ -75,18 +75,11 @@ static int run_vite_check(const char *project_dir, const char *backend_name) {
     printf("--check: node_modules present, skipping npm install\n");
   }
 
-  /* Prefer package.json "build" (Vite / Next / SvelteKit). Fallback: vite. */
+  /* Generated scaffolds declare their own build script. Its failure must be reported. */
   printf("--check: running npm run build...\n");
   fflush(stdout);
   char *argv_build[] = {NPM_CMD, "run", "build", NULL};
   rc = process_run(dist, argv_build, 1);
-  if (rc != 0 && strcmp(backend_name, "next") != 0 &&
-      strcmp(backend_name, "sveltekit") != 0) {
-    printf("--check: npm run build failed; trying vite build...\n");
-    fflush(stdout);
-    char *argv_vite[] = {NPM_CMD, "exec", "--", "vite", "build", NULL};
-    rc = process_run(dist, argv_vite, 1);
-  }
 
   free(dist);
   if (rc != 0) {
@@ -102,11 +95,11 @@ static int run_vite_check(const char *project_dir, const char *backend_name) {
 static int run_scaffold_once(const BackendPort *backend, const char *dir,
                              int quiet) {
   char *entry_rel = read_entry_from_config(dir);
-  char *entry = fs_join(dir, entry_rel);
+  char *entry = entry_rel ? fs_join(dir, entry_rel) : NULL;
   free(entry_rel);
 
-  if (!fs_exists(entry)) {
-    fprintf(stderr, "Error: entry file not found: %s\n", entry);
+  if (!entry || !fs_exists(entry) || fs_is_dir(entry)) {
+    fprintf(stderr, "Error: entry file not found: %s\n", entry ? entry : "?");
     free(entry);
     return 1;
   }
@@ -205,6 +198,14 @@ int run_service_run(const char *backend_name, const char *project_dir,
   }
   free(cfg);
 
+  if (watch && !backend->needs_node_check) {
+    fprintf(stderr, "Error: --watch is not supported for backend '%s'\n", backend->name);
+    return 1;
+  }
+  if (check && !backend->needs_node_check && strcmp(backend->name, "pdf") != 0) {
+    fprintf(stderr, "Error: --check is not supported for backend '%s'\n", backend->name);
+    return 1;
+  }
   if (run_scaffold_once(backend, dir, 0) != 0) return 1;
 
   if (check) {
@@ -232,21 +233,12 @@ int run_service_run(const char *backend_name, const char *project_dir,
         }
       }
 #endif
-    } else if (!backend->needs_node_check) {
-      fprintf(stderr, "Error: --check is not supported for backend '%s'\n",
-              backend->name);
-      return 1;
     } else if (run_vite_check(dir, backend->name) != 0) {
       return 1;
     }
   }
 
   if (watch) {
-    if (!backend->needs_node_check) {
-      fprintf(stderr, "Error: --watch is not supported for backend '%s'\n",
-              backend->name);
-      return 1;
-    }
     WatchCtx ctx = {.backend = backend, .dir = dir};
     return watch_service_run(dir, watch_rebuild_cb, &ctx);
   }

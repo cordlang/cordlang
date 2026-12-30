@@ -39,6 +39,10 @@ char *uri_to_path(const char *uri) {
     }
   }
   path[i] = '\0';
+#ifdef _WIN32
+  if (i >= 3 && path[0] == '/' && isalpha((unsigned char)path[1]) && path[2] == ':')
+    memmove(path, path + 1, i);
+#endif
   return path;
 }
 

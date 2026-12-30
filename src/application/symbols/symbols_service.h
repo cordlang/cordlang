@@ -30,6 +30,7 @@ typedef struct {
   size_t cap;
   char *decl_path; /* first defining .cord (malloc), or NULL */
   int decl_line;   /* 1-based; 0 if unknown / synthetic wrapper */
+  size_t decl_count; /* multiple declarations make a rename ambiguous */
 } SymbolLocList;
 
 void symbol_loc_list_init(SymbolLocList *l);

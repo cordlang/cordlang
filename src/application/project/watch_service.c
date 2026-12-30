@@ -49,7 +49,7 @@ static void watch_sleep_ms(int ms) {
 
 typedef struct {
   char *path;
-  time_t mtime;
+  unsigned long long signature;
 } WatchedFile;
 
 typedef struct {
@@ -73,7 +73,7 @@ static void watchset_free(WatchSet *s) {
   s->cap = 0;
 }
 
-static int watchset_add(WatchSet *s, const char *path, time_t mtime) {
+static int watchset_add(WatchSet *s, const char *path, unsigned long long signature) {
   if (s->count >= s->cap) {
     size_t ncap = s->cap ? s->cap * 2 : 32;
     WatchedFile *nf = realloc(s->files, ncap * sizeof(WatchedFile));
@@ -83,7 +83,7 @@ static int watchset_add(WatchSet *s, const char *path, time_t mtime) {
   }
   s->files[s->count].path = strdup(path);
   if (!s->files[s->count].path) return -1;
-  s->files[s->count].mtime = mtime;
+  s->files[s->count].signature = signature;
   s->count++;
   return 0;
 }
@@ -97,109 +97,39 @@ static int path_cmp_files(const void *a, const void *b) {
 static int watchset_equal(const WatchSet *a, const WatchSet *b) {
   if (a->count != b->count) return 0;
   for (size_t i = 0; i < a->count; i++) {
-    if (a->files[i].mtime != b->files[i].mtime) return 0;
+    if (a->files[i].signature != b->files[i].signature) return 0;
     if (strcmp(a->files[i].path, b->files[i].path) != 0) return 0;
   }
   return 1;
 }
 
-static int ends_with_ci(const char *path, const char *suffix) {
-  size_t np = strlen(path);
-  size_t ns = strlen(suffix);
-  if (np < ns) return 0;
-  const char *p = path + (np - ns);
-  for (size_t i = 0; i < ns; i++) {
-    char a = p[i];
-    char b = suffix[i];
-    if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
-    if (b >= 'A' && b <= 'Z') b = (char)(b - 'A' + 'a');
-    if (a != b) return 0;
+/* The native watch loop must notice same-size edits inside a coarse
+ * timestamp tick. Hash the source bytes rather than relying on st_mtime. */
+static void scan_file(const char *path, const char *rel, void *userdata) {
+  (void)rel;
+  WatchSet *set = userdata;
+  size_t len = 0;
+  char *data = fs_read_file(path, &len);
+  if (!data) return;
+  unsigned long long signature = 14695981039346656037ULL;
+  for (size_t i = 0; i < len; i++) {
+    signature ^= (unsigned char)data[i];
+    signature *= 1099511628211ULL;
   }
-  return 1;
+  free(data);
+  watchset_add(set, path, signature);
 }
-
-static time_t file_mtime(const char *path) {
-  struct stat st;
-  if (stat(path, &st) != 0) return 0;
-  return st.st_mtime;
-}
-
-/* ---- recursive directory walk ---- */
-
-static void scan_file_if_cord(const char *path, WatchSet *set) {
-  if (!ends_with_ci(path, ".cord")) return;
-  time_t mt = file_mtime(path);
-  if (mt == 0 && !fs_exists(path)) return;
-  watchset_add(set, path, mt);
-}
-
-#ifdef _WIN32
-static void walk_dir(const char *dir, WatchSet *set) {
-  char pattern[4096];
-  snprintf(pattern, sizeof(pattern), "%s\\*", dir);
-
-  WIN32_FIND_DATAA fd;
-  HANDLE h = FindFirstFileA(pattern, &fd);
-  if (h == INVALID_HANDLE_VALUE) return;
-
-  do {
-    if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0)
-      continue;
-
-    char path[4096];
-    snprintf(path, sizeof(path), "%s\\%s", dir, fd.cFileName);
-
-    if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-      walk_dir(path, set);
-    } else {
-      scan_file_if_cord(path, set);
-    }
-  } while (FindNextFileA(h, &fd));
-
-  FindClose(h);
-}
-#else
-static void walk_dir(const char *dir, WatchSet *set) {
-  DIR *d = opendir(dir);
-  if (!d) return;
-
-  struct dirent *ent;
-  while ((ent = readdir(d)) != NULL) {
-    if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0)
-      continue;
-
-    char path[4096];
-    snprintf(path, sizeof(path), "%s/%s", dir, ent->d_name);
-
-    if (fs_is_dir(path)) {
-      walk_dir(path, set);
-    } else {
-      scan_file_if_cord(path, set);
-    }
-  }
-  closedir(d);
-}
-#endif
 
 static void scan_project(const char *project_dir, WatchSet *set) {
   watchset_free(set);
   watchset_init(set);
-
-  char *src = fs_join(project_dir, "src");
-  if (src) {
-    if (fs_is_dir(src)) walk_dir(src, set);
-    free(src);
-  }
+  fs_walk_cord(project_dir, scan_file, set);
 
   char *cfg = fs_join(project_dir, "cordlang.json");
   if (cfg) {
-    if (fs_exists(cfg)) {
-      time_t mt = file_mtime(cfg);
-      watchset_add(set, cfg, mt);
-    }
+    scan_file(cfg, NULL, set);
     free(cfg);
   }
-
   if (set->count > 1)
     qsort(set->files, set->count, sizeof(WatchedFile), path_cmp_files);
 }
@@ -229,7 +159,7 @@ int watch_service_run(const char *project_dir, WatchRebuildFn rebuild,
 
   scan_project(dir, &prev);
 
-  printf("watching src/**/*.cord (Ctrl+C to stop)...\n"); /* glob-style message */
+  printf("watching **/*.cord (Ctrl+C to stop)...\n"); /* glob-style message */
   fflush(stdout);
 
   while (g_watch_running) {
