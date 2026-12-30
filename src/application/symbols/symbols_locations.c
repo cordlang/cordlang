@@ -97,8 +97,13 @@ static void walk_file_refs(Node *n, const char *path, const char *text,
   if (n->type == NODE_USE) {
     if (n->value2 && name && strcmp(n->value2, name) == 0 && n->line > 0)
       loc_add_name(out, path, text, n->line, n->col, name, 0, 0, 1);
-    if (n->value && last_seg_eq(n->value, name) && n->line > 0)
-      loc_add_name(out, path, text, n->line, n->col, name, 0, 1, 1);
+    if (n->value && last_seg_eq(n->value, name) && n->line > 0) {
+      /* If the alias duplicates the path's basename, both tokens must be
+       * renamed. The path precedes the alias on this line. */
+      int same_alias = n->value2 && strcmp(n->value2, name) == 0;
+      loc_add_name(out, path, text, n->line, same_alias ? 1 : n->col,
+                   name, 0, 1, !same_alias);
+    }
   }
 
   if (n->type == NODE_ROUTE && n->value2 && name && n->line > 0) {

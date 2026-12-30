@@ -12,6 +12,7 @@ static void line_prefix_at(const char *text, int line, int character, char *out,
     p++;
   }
   if (ln != line) return;
+  character = lsp_utf16_to_byte(p, character);
   size_t n = 0;
   int col = 0;
   while (*p && *p != '\n' && col < character && n + 1 < out_sz) {
@@ -67,9 +68,9 @@ static void append_completion_item(char **out, size_t *len, size_t *cap,
   char uri[1024];
   int line = 0, character = 0;
   uri[0] = '\0';
-  const char *td = strstr(msg, "\"textDocument\"");
+  const char *td = json_params_member(msg, "textDocument");
   if (td) json_get_str(td, "uri", uri, sizeof(uri));
-  const char *pos = strstr(msg, "\"position\"");
+  const char *pos = json_params_member(msg, "position");
   if (pos) {
     json_get_int(pos, "line", &line);
     json_get_int(pos, "character", &character);

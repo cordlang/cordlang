@@ -12,12 +12,15 @@ static void gather_cord_files(const char *anchor_path, const char **extra,
   char *root = project_root_of(anchor_path);
   if (root) {
     fs_walk_cord(root, walk_add_path, pl);
-    free(root);
   }
   if (anchor_path) path_list_add(pl, anchor_path);
   for (int i = 0; i < n_extra; i++) {
-    if (extra[i]) path_list_add(pl, extra[i]);
+    if (!extra[i]) continue;
+    char *other = project_root_of(extra[i]);
+    if (root && other && path_same(root, other)) path_list_add(pl, extra[i]);
+    free(other);
   }
+  free(root);
 }
 
 static void scan_project(const char *anchor_path, const char *name,
@@ -38,10 +41,11 @@ static void scan_project(const char *anchor_path, const char *name,
 }
 
 int symbols_name_is_component(const char *anchor_path, const char *name,
-                              SymbolsOverlayFn overlay, void *ud) {
+                              SymbolsOverlayFn overlay, void *ud,
+                              const char **extra_paths, int n_extra) {
   if (!name || !*name) return 0;
   PathList names = {0};
-  scan_project(anchor_path, NULL, 1, overlay, ud, NULL, 0, &names, NULL);
+  scan_project(anchor_path, NULL, 1, overlay, ud, extra_paths, n_extra, &names, NULL);
   int ok = 0;
   for (size_t i = 0; i < names.n; i++) {
     if (strcmp(names.paths[i], name) == 0) {
@@ -67,7 +71,8 @@ int symbols_collect_refs(const char *anchor_path, const char *name,
 
 int symbols_rename_check(const char *anchor_path, const char *old_name,
                          const char *new_name, SymbolsOverlayFn overlay,
-                         void *ud, char *msg_buf, size_t msg_sz) {
+                         void *ud, const char **extra_paths, int n_extra,
+                         char *msg_buf, size_t msg_sz) {
   if (msg_buf && msg_sz) msg_buf[0] = '\0';
   if (!new_name || !symbols_valid_component_name(new_name)) {
     if (msg_buf && msg_sz)
@@ -77,7 +82,7 @@ int symbols_rename_check(const char *anchor_path, const char *old_name,
   }
   if (old_name && strcmp(old_name, new_name) == 0) return 0;
   PathList names = {0};
-  scan_project(anchor_path, NULL, 1, overlay, ud, NULL, 0, &names, NULL);
+  scan_project(anchor_path, NULL, 1, overlay, ud, extra_paths, n_extra, &names, NULL);
   int collide = 0;
   for (size_t i = 0; i < names.n; i++) {
     if (strcmp(names.paths[i], new_name) == 0) {

@@ -8,10 +8,12 @@
   if (d) doc_ensure_text(d);
   char name[128];
   int sc = 0, ec = 0;
+  const char *extra[MAX_DOCS];
+  int n_extra = lsp_extra_paths(extra, MAX_DOCS);
   if (!ident_range(d ? d->text : NULL, line, character, name, sizeof(name), &sc,
                    &ec) ||
       !d || !d->path ||
-      !symbols_name_is_component(d->path, name, lsp_overlay, NULL)) {
+      !symbols_name_is_component(d->path, name, lsp_overlay, NULL, extra, n_extra)) {
     respond_err(id, -32602, "not a renamable component");
     return;
   }
@@ -53,17 +55,17 @@
 
   char new_name[128];
   new_name[0] = '\0';
-  json_get_str(msg, "newName", new_name, sizeof(new_name));
+  json_get_str(json_object_find_value(msg, "params"), "newName", new_name, sizeof(new_name));
   char err[256];
-  int rc = symbols_rename_check(d->path, name, new_name, lsp_overlay, NULL, err,
-                                sizeof(err));
+  const char *extra[MAX_DOCS];
+  int n_extra = lsp_extra_paths(extra, MAX_DOCS);
+  int rc = symbols_rename_check(d->path, name, new_name, lsp_overlay, NULL,
+                                extra, n_extra, err, sizeof(err));
   if (rc != 0) {
     respond_err(id, -32602, err[0] ? err : "invalid component name");
     return;
   }
 
-  const char *extra[MAX_DOCS];
-  int n_extra = lsp_extra_paths(extra, MAX_DOCS);
   SymbolLocList locs;
   symbols_collect_refs(d->path, name, 1, lsp_overlay, NULL, extra, n_extra,
                        &locs);
@@ -72,6 +74,17 @@
 
   int rename_file = locs.decl_path && basename_stem_eq(locs.decl_path, name) &&
                     strcmp(name, new_name) != 0;
+
+  if (rename_file) {
+    char *np = renamed_file_path(locs.decl_path, new_name);
+    int conflict = !np || fs_exists(np) || lsp_overlay(np, NULL) != NULL;
+    free(np);
+    if (conflict) {
+      symbol_loc_list_free(&locs);
+      respond_err(id, -32602, "rename destination already exists");
+      return;
+    }
+  }
 
   char *new_text_esc = json_escape_dup(new_name);
   size_t cap = 4096, len = 0;
@@ -117,12 +130,13 @@
       SymbolLoc *it = &locs.items[k];
       if (it->is_path && !rename_file) continue;
       int sl = it->line > 0 ? it->line - 1 : 0;
-      int sc = it->col > 0 ? it->col - 1 : 0;
+      int sc, ec;
+      lsp_loc_cols(it, &sc, &ec);
       char item[512];
       snprintf(item, sizeof(item),
                "%s{\"range\":{\"start\":{\"line\":%d,\"character\":%d},"
                "\"end\":{\"line\":%d,\"character\":%d}},\"newText\":\"%s\"}",
-               edit_n ? "," : "", sl, sc, sl, sc + it->length,
+               edit_n ? "," : "", sl, sc, sl, ec,
                new_text_esc ? new_text_esc : "");
       size_t il = strlen(item);
       if (chunk_len + il + 1 >= chunk_cap) {

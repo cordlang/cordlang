@@ -1,11 +1,11 @@
 #include "application/lsp/lsp_internal.h"
 
  void handle_hover(const char *id, const char *msg) {
-  char uri[1024];
+  char uri[1024] = {0};
   int line = 0, character = 0;
-  const char *td = strstr(msg, "\"textDocument\"");
+  const char *td = json_params_member(msg, "textDocument");
   if (td) json_get_str(td, "uri", uri, sizeof(uri));
-  const char *pos = strstr(msg, "\"position\"");
+  const char *pos = json_params_member(msg, "position");
   if (pos) {
     json_get_int(pos, "line", &line);
     json_get_int(pos, "character", &character);
@@ -22,33 +22,33 @@
   md[0] = '\0';
   if (cord_is_builtin_tag(name)) {
     snprintf(md, sizeof(md),
-             "**`%s`** — built-in Cordlang tag\\n\\nLayout/control tag. Attrs: "
+             "**`%s`** — built-in Cordlang tag\n\nLayout/control tag. Attrs: "
              "style (`gap`, `p`, …) + DOM (`class`, `to`, `bind`, …). See "
              "`docs/schema/attrs.json`.",
              name);
   } else if (cord_is_style_attr(name)) {
     snprintf(md, sizeof(md),
-             "**`%s`** — style attribute\\n\\nMaps to utility classes / CSS. "
+             "**`%s`** — style attribute\n\nMaps to utility classes / CSS. "
              "Schema v1.0.",
              name);
   } else if (cord_is_dom_attr(name) || strncmp(name, "aria-", 5) == 0 ||
              strncmp(name, "data-", 5) == 0) {
     snprintf(md, sizeof(md),
-             "**`%s`** — DOM / Cord attribute\\n\\nKnown by `cordlang check`.",
+             "**`%s`** — DOM / Cord attribute\n\nKnown by `cordlang check`.",
              name);
   } else if (strcmp(name, "state") == 0) {
     snprintf(md, sizeof(md),
-             "**`state`** — local reactive state\\n\\n`state count=0` → "
+             "**`state`** — local reactive state\n\n`state count=0` → "
              "`setCount(...)`. Not `useState`.");
   } else if (strcmp(name, "props") == 0) {
     snprintf(md, sizeof(md),
-             "**`props`** — component props\\n\\n`props title: string = \"\"`. "
+             "**`props`** — component props\n\n`props title: string = \"\"`. "
              "Types: string|number|boolean|any.");
   } else if (strcmp(name, "computed") == 0 || strcmp(name, "def") == 0 ||
              strcmp(name, "route") == 0 || strcmp(name, "layout") == 0 ||
              strcmp(name, "theme") == 0 || strcmp(name, "fetch") == 0) {
     snprintf(md, sizeof(md),
-             "**`%s`** — Cordlang keyword\\n\\nSee `docs/SPEC.md` (v1.0).",
+             "**`%s`** — Cordlang keyword\n\nSee `docs/SPEC.md` (v1.0).",
              name);
   } else if (d && (d->text || d->path)) {
     /* Try prop type from component under cursor via buffer or disk */
@@ -77,7 +77,7 @@
                 ty = a->value2;
             }
             snprintf(md, sizeof(md),
-                     "**props `%s`**: `%s`\\n\\nValidated by `cordlang check`.",
+                     "**props `%s`**: `%s`\n\nValidated by `cordlang check`.",
                      name, ty);
             break;
           }

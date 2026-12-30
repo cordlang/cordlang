@@ -42,7 +42,8 @@ typedef const char *(*SymbolsOverlayFn)(const char *abs_path, void *ud);
 /* True if `name` is a component/layout goto would resolve (explicit def or
  * body-only module export). */
 int symbols_name_is_component(const char *anchor_path, const char *name,
-                              SymbolsOverlayFn overlay, void *ud);
+                              SymbolsOverlayFn overlay, void *ud,
+                              const char **extra_paths, int n_extra);
 
 /* Collect declaration + use/tag/path references for a component name.
  * include_decl: 0 skips def/layout name locations (LSP includeDeclaration). */
@@ -56,7 +57,8 @@ int symbols_collect_refs(const char *anchor_path, const char *name,
  * msg_buf optional. */
 int symbols_rename_check(const char *anchor_path, const char *old_name,
                          const char *new_name, SymbolsOverlayFn overlay,
-                         void *ud, char *msg_buf, size_t msg_sz);
+                         void *ud, const char **extra_paths, int n_extra,
+                         char *msg_buf, size_t msg_sz);
 
 /* True if `name` is a legal Cord component/layout identifier (not a keyword
  * or built-in tag). */

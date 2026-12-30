@@ -1,4 +1,6 @@
 #include "application/lsp/lsp_internal.h"
+#include <errno.h>
+#include <limits.h>
 
 /* Growable JSON string escape. *buf must be heap-allocated (or NULL). */
 static void json_escape_append(char **buf, size_t *len, size_t *cap,
@@ -70,101 +72,32 @@ static void json_escape_append(char **buf, size_t *len, size_t *cap,
   fflush(stdout);
 }
 
-/* Extract JSON string value for "key" near start of object (best-effort). */
- int json_get_str(const char *json, const char *key, char *out,
-                        size_t out_sz) {
-  char pat[96];
-  snprintf(pat, sizeof(pat), "\"%s\"", key);
-  const char *p = strstr(json, pat);
+/* The protocol is structured JSON; nested objects must be selected explicitly
+ * so member names inside text or other objects cannot shadow real fields. */
+int json_get_str(const char *json, const char *key, char *out, size_t out_sz) {
+  return json_object_copy_string(json, key, out, out_sz);
+}
+
+char *json_get_str_dup(const char *json, const char *key) {
+  return json_object_get_string(json, key);
+}
+
+int json_get_int(const char *json, const char *key, int *out) {
+  const char *p = json_object_find_value(json, key);
   if (!p) return 0;
-  p = strchr(p + strlen(pat), ':');
-  if (!p) return 0;
-  p++;
-  while (*p && isspace((unsigned char)*p)) p++;
-  if (*p != '"') return 0;
-  p++;
-  size_t i = 0;
-  while (*p && *p != '"' && i + 1 < out_sz) {
-    if (*p == '\\' && p[1]) {
-      p++;
-      out[i++] = *p++;
-      continue;
-    }
-    out[i++] = *p++;
-  }
-  out[i] = '\0';
+  char *end;
+  errno = 0;
+  long v = strtol(p, &end, 10);
+  if (end == p || errno || v < INT_MIN || v > INT_MAX ||
+      (*end && *end != ',' && *end != '}' && !isspace((unsigned char)*end)))
+    return 0;
+  *out = (int)v;
   return 1;
 }
 
-/* Heap version — avoids large stack buffers for document text. */
- char *json_get_str_dup(const char *json, const char *key) {
-  char pat[96];
-  snprintf(pat, sizeof(pat), "\"%s\"", key);
-  const char *p = strstr(json, pat);
-  if (!p) return NULL;
-  p = strchr(p + strlen(pat), ':');
-  if (!p) return NULL;
-  p++;
-  while (*p && isspace((unsigned char)*p)) p++;
-  if (*p != '"') return NULL;
-  p++;
-  size_t cap = 256, len = 0;
-  char *out = malloc(cap);
-  if (!out) return NULL;
-  while (*p && *p != '"') {
-    char ch;
-    if (*p == '\\' && p[1]) {
-      p++;
-      switch (*p) {
-        case 'n': ch = '\n'; break;
-        case 'r': ch = '\r'; break;
-        case 't': ch = '\t'; break;
-        case '"': ch = '"'; break;
-        case '\\': ch = '\\'; break;
-        default: ch = *p; break;
-      }
-      p++;
-    } else {
-      ch = *p++;
-    }
-    if (len + 2 >= cap) {
-      cap *= 2;
-      char *n = realloc(out, cap);
-      if (!n) {
-        free(out);
-        return NULL;
-      }
-      out = n;
-    }
-    out[len++] = ch;
-  }
-  out[len] = '\0';
-  return out;
-}
-
- int json_get_int(const char *json, const char *key, int *out) {
-  char pat[96];
-  snprintf(pat, sizeof(pat), "\"%s\"", key);
-  const char *p = strstr(json, pat);
+int json_get_bool(const char *json, const char *key, int *out) {
+  const char *p = json_object_find_value(json, key);
   if (!p) return 0;
-  p = strchr(p + strlen(pat), ':');
-  if (!p) return 0;
-  p++;
-  while (*p && isspace((unsigned char)*p)) p++;
-  if (!isdigit((unsigned char)*p) && *p != '-') return 0;
-  *out = (int)strtol(p, NULL, 10);
-  return 1;
-}
-
- int json_get_bool(const char *json, const char *key, int *out) {
-  char pat[96];
-  snprintf(pat, sizeof(pat), "\"%s\"", key);
-  const char *p = strstr(json, pat);
-  if (!p) return 0;
-  p = strchr(p + strlen(pat), ':');
-  if (!p) return 0;
-  p++;
-  while (*p && isspace((unsigned char)*p)) p++;
   if (strncmp(p, "true", 4) == 0) {
     *out = 1;
     return 1;
@@ -176,79 +109,68 @@ static void json_escape_append(char **buf, size_t *len, size_t *cap,
   return 0;
 }
 
- const char *json_method(const char *msg) {
+const char *json_method(const char *msg) {
   static char method[128];
-  if (!json_get_str(msg, "method", method, sizeof(method))) return NULL;
-  return method;
+  return json_get_str(msg, "method", method, sizeof(method)) ? method : NULL;
 }
 
- int json_id(const char *msg, char *out, size_t out_sz) {
-  /* id may be number or string */
-  const char *p = strstr(msg, "\"id\"");
-  if (!p) return 0;
-  p = strchr(p, ':');
-  if (!p) return 0;
-  p++;
-  while (*p && isspace((unsigned char)*p)) p++;
-  if (*p == '"') {
-    return json_get_str(msg, "id", out, out_sz);
-  }
-  long v = strtol(p, NULL, 10);
-  snprintf(out, out_sz, "%ld", v);
-  return 1;
+const char *json_params_member(const char *msg, const char *key) {
+  return json_object_find_value(json_object_find_value(msg, "params"), key);
 }
 
- void respond_err(const char *id, int code, const char *message) {
-  char *msg_esc = json_escape_dup(message ? message : "error");
-  int id_num = 1;
-  for (const char *c = id; c && *c; c++)
-    if (!isdigit((unsigned char)*c) && *c != '-') {
-      id_num = 0;
-      break;
+/* Return an exact JSON string or number, rather than reconstructing the ID
+ * from decoded text: the request's type (e.g. "001" vs 1) must be preserved. */
+char *json_id(const char *msg) {
+  const char *p = json_object_find_value(msg, "id");
+  if (!p) return NULL;
+  const char *end = p;
+  if (*end == '"') {
+    end++;
+    while (*end && *end != '"') {
+      if (*end == '\\' && end[1]) end++;
+      end++;
     }
-  char body[1536];
-  if (id_num && id)
-    snprintf(body, sizeof(body),
-             "{\"jsonrpc\":\"2.0\",\"id\":%s,\"error\":{\"code\":%d,"
-             "\"message\":\"%s\"}}",
-             id, code, msg_esc ? msg_esc : "error");
-  else
-    snprintf(body, sizeof(body),
-             "{\"jsonrpc\":\"2.0\",\"id\":\"%s\",\"error\":{\"code\":%d,"
-             "\"message\":\"%s\"}}",
-             id ? id : "0", code, msg_esc ? msg_esc : "error");
-  free(msg_esc);
-  lsp_send(body);
-}
-
- void respond_ok(const char *id, const char *result_json) {
-  int id_num = 1;
-  for (const char *c = id; c && *c; c++)
-    if (!isdigit((unsigned char)*c) && *c != '-') {
-      id_num = 0;
-      break;
-    }
-
-  const char *res = result_json ? result_json : "null";
-  char *body = NULL;
-  if (id_num && id) {
-    size_t need = strlen(id) + strlen(res) + 64;
-    body = malloc(need);
-    if (!body) return;
-    snprintf(body, need, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":%s}", id,
-             res);
+    if (*end != '"') return NULL;
+    end++;
+  } else if (*end == '-' || isdigit((unsigned char)*end)) {
+    while (*end && *end != ',' && *end != '}' && !isspace((unsigned char)*end))
+      end++;
+  } else if (strncmp(end, "null", 4) == 0) {
+    end += 4;
   } else {
-    char *id_esc = json_escape_dup(id ? id : "0");
-    size_t need = (id_esc ? strlen(id_esc) : 1) + strlen(res) + 64;
-    body = malloc(need);
-    if (!body) {
-      free(id_esc);
-      return;
-    }
-    snprintf(body, need, "{\"jsonrpc\":\"2.0\",\"id\":\"%s\",\"result\":%s}",
-             id_esc ? id_esc : "0", res);
-    free(id_esc);
+    return NULL;
   }
+  size_t n = (size_t)(end - p);
+  char *id = malloc(n + 1);
+  if (!id) return NULL;
+  memcpy(id, p, n);
+  id[n] = '\0';
+  return id;
+}
+
+void respond_err(const char *id, int code, const char *message) {
+  char *msg_esc = json_escape_dup(message ? message : "error");
+  const char *rid = id ? id : "null";
+  size_t need = strlen(rid) + (msg_esc ? strlen(msg_esc) : 5) + 96;
+  char *body = malloc(need);
+  if (body) {
+    snprintf(body, need,
+             "{\"jsonrpc\":\"2.0\",\"id\":%s,\"error\":{\"code\":%d,"
+             "\"message\":\"%s\"}}", rid, code, msg_esc ? msg_esc : "error");
+    lsp_send(body);
+    free(body);
+  }
+  free(msg_esc);
+}
+
+void respond_ok(const char *id, const char *result_json) {
+  const char *rid = id ? id : "null";
+  const char *res = result_json ? result_json : "null";
+  size_t need = strlen(rid) + strlen(res) + 64;
+  char *body = malloc(need);
+  if (!body) return;
+  snprintf(body, need, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":%s}",
+           rid, res);
   lsp_send(body);
   free(body);
 }

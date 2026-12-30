@@ -45,12 +45,11 @@ char *cli_resolve_check_entry(const char *path) {
   }
   free(cfg);
 
-  /* Fallback: path/src/app.cord or plain src/app.cord */
+  /* Only resolve the requested directory, never an unrelated cwd entry. */
   char *fallback = fs_join(p, "src/app.cord");
   if (fallback && fs_exists(fallback)) return fallback;
   free(fallback);
 
-  if (fs_exists("src/app.cord")) return strdup("src/app.cord");
 
   fprintf(stderr,
           "Error: no entry found. Pass a .cord file or run in a project "
@@ -59,12 +58,16 @@ char *cli_resolve_check_entry(const char *path) {
 }
 int cli_cmd_check(int argc, char **argv) {
   int as_json = 0;
-  const char *path = ".";
+  const char *path = NULL;
   for (int i = 0; i < argc; i++) {
     if (strcmp(argv[i], "--json") == 0)
       as_json = 1;
-    else if (argv[i][0] != '-')
+    else if (argv[i][0] != '-' && !path)
       path = argv[i];
+    else {
+      fprintf(stderr, "Error: unexpected argument: %s\n", argv[i]);
+      return 1;
+    }
   }
   char *entry = cli_resolve_check_entry(path);
   if (!entry) return 1;
@@ -92,12 +95,16 @@ int cli_cmd_check(int argc, char **argv) {
 }
 int cli_cmd_analyze(int argc, char **argv) {
   int as_json = 0;
-  const char *path = ".";
+  const char *path = NULL;
   for (int i = 0; i < argc; i++) {
     if (strcmp(argv[i], "--json") == 0)
       as_json = 1;
-    else if (argv[i][0] != '-')
+    else if (argv[i][0] != '-' && !path)
       path = argv[i];
+    else {
+      fprintf(stderr, "Error: unexpected argument: %s\n", argv[i]);
+      return 1;
+    }
   }
   char *entry = cli_resolve_check_entry(path);
   if (!entry) return 1;
