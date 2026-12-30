@@ -292,7 +292,7 @@ int init_service_run(const char *project_name, const char *template_name) {
   }
 
   if (!in_place && fs_mkdir_p(name) != 0) {
-    fprintf(stderr, "Error: cannot create '%s'\n", root);
+    fprintf(stderr, "Error: cannot create '%s'\n", name);
     return 1;
   }
   return init_default(name, in_place);
