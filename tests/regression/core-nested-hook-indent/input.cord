@@ -1,0 +1,5 @@
+def Demo
+  effect
+    log("a")
+      log("b")
+  p "hi"

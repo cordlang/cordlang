@@ -133,35 +133,7 @@ Node *parser_parse_stmt(Parser *p) {
     return state;
   } else if (strcmp(kw, "computed") == 0) {
     free(kw);
-    Token tok = parser_advance(p);
-    (void)tok;
-    if (parser_peek(p).type == TOKEN_IDENTIFIER) {
-      Token comp = parser_advance(p);
-      Node *computed =
-          node_adopt(NODE_COMPUTED_DECL, parser_token_str(comp), comp.line, comp.col);
-      if (parser_match(p, TOKEN_EQUALS)) {
-        char expr[512] = {0};
-        size_t elen = 0;
-        while (parser_peek(p).type != TOKEN_NEWLINE && parser_peek(p).type != TOKEN_EOF &&
-               parser_peek(p).type != TOKEN_DEDENT) {
-          Token t = parser_advance(p);
-          char *s = parser_token_str(t);
-          if (s) {
-            size_t slen = strlen(s);
-            if (elen + slen + 2 < sizeof(expr)) {
-              if (elen > 0) expr[elen++] = ' ';
-              memcpy(expr + elen, s, slen);
-              elen += slen;
-            }
-            free(s);
-          }
-        }
-        if (elen > 0) computed->value2 = strdup(expr);
-      }
-      while (parser_peek(p).type == TOKEN_NEWLINE) parser_advance(p);
-      return computed;
-    }
-    return NULL;
+    return parser_parse_computed(p);
   } else if (strcmp(kw, "layout") == 0) {
     free(kw);
     return parser_parse_layout(p);

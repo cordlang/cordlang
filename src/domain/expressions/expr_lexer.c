@@ -88,6 +88,17 @@ void expr_lexer_next(ELex *L) {
   /* two-char ops */
   if (L->pos + 1 < L->len) {
     char c2 = L->src[L->pos + 1];
+    /* Increment/decrement are not modeled by this normalizer. Let callers
+     * retain opaque target expressions rather than changing their semantics. */
+    if ((c == '+' || c == '-') && c2 == c) {
+      L->type = ET_ERROR;
+      L->failed = 1;
+      L->start = p;
+      L->tlen = 2;
+      L->pos += 2;
+      snprintf(L->err, sizeof(L->err), "increment/decrement not supported");
+      return;
+    }
     if (c == '&' && c2 == '&') {
       L->type = ET_ANDAND;
       L->start = p;

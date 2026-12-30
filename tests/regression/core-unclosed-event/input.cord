@@ -1,0 +1,3 @@
+def Demo
+  state n=1
+  btn "b" @click=setN(n+1

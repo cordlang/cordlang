@@ -55,6 +55,7 @@ typedef struct {
 typedef struct {
   ELex lex;
   Buf out;
+  unsigned depth;
   char err[128];
   int failed;
 } EParser;

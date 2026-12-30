@@ -1,15 +1,27 @@
 #include "adapters/outbound/lexer/lexer_internal.h"
+#include <stdint.h>
 
 Token lexer_make_token(Lexer *lexer, TokenType type, const char *start, size_t len) {
   Token t = { type, start, len, lexer->line, lexer->col };
   return t;
 }
 Token lexer_emit_token(Lexer *lexer, TokenType type, const char *start, size_t len) {
-  if (lexer->tokens_len >= lexer->tokens_cap) {
-    lexer->tokens_cap *= 2;
-    lexer->tokens = realloc(lexer->tokens, lexer->tokens_cap * sizeof(Token));
-  }
   Token t = lexer_make_token(lexer, type, start, len);
+  if (lexer->had_error) return t;
+  if (lexer->tokens_len >= lexer->tokens_cap) {
+    if (lexer->tokens_cap > SIZE_MAX / sizeof(Token) / 2) {
+      lexer_fail(lexer, "too many source tokens", lexer->line, lexer->col);
+      return t;
+    }
+    size_t cap = lexer->tokens_cap * 2;
+    Token *tokens = realloc(lexer->tokens, cap * sizeof(*tokens));
+    if (!tokens) {
+      lexer_fail(lexer, "out of memory tracking tokens", lexer->line, lexer->col);
+      return t;
+    }
+    lexer->tokens = tokens;
+    lexer->tokens_cap = cap;
+  }
   lexer->tokens[lexer->tokens_len++] = t;
   return t;
 }
@@ -52,12 +64,12 @@ Token lexer_read_string(Lexer *lexer, int open_line, int open_col) {
 Token lexer_read_number_or_id(Lexer *lexer) {
   const char *start = lexer->source + lexer->pos - 1;
   size_t len = 1;
-  while (isdigit(lexer_peek_char(lexer)) || lexer_peek_char(lexer) == '.') {
+  while (isdigit((unsigned char)lexer_peek_char(lexer)) || lexer_peek_char(lexer) == '.') {
     lexer_advance_char(lexer);
     len++;
   }
-  if (isalpha(lexer_peek_char(lexer)) || lexer_peek_char(lexer) == '-') {
-    while (isalnum(lexer_peek_char(lexer)) || lexer_peek_char(lexer) == '_' || lexer_peek_char(lexer) == '-') {
+  if (isalpha((unsigned char)lexer_peek_char(lexer)) || lexer_peek_char(lexer) == '-') {
+    while (isalnum((unsigned char)lexer_peek_char(lexer)) || lexer_peek_char(lexer) == '_' || lexer_peek_char(lexer) == '-') {
       lexer_advance_char(lexer);
       len++;
     }
@@ -68,12 +80,12 @@ Token lexer_read_number_or_id(Lexer *lexer) {
 Token lexer_read_identifier(Lexer *lexer) {
   const char *start = lexer->source + lexer->pos - 1;
   size_t len = 1;
-  while (isalnum(lexer_peek_char(lexer)) || lexer_peek_char(lexer) == '_' || lexer_peek_char(lexer) == '-' || lexer_peek_char(lexer) == '.') {
+  while (isalnum((unsigned char)lexer_peek_char(lexer)) || lexer_peek_char(lexer) == '_' || lexer_peek_char(lexer) == '-' || lexer_peek_char(lexer) == '.') {
     if (lexer_peek_char(lexer) == '.') {
       lexer_advance_char(lexer);
       len++;
-      if (isalpha(lexer_peek_char(lexer))) {
-        while (isalnum(lexer_peek_char(lexer)) || lexer_peek_char(lexer) == '_') {
+      if (isalpha((unsigned char)lexer_peek_char(lexer))) {
+        while (isalnum((unsigned char)lexer_peek_char(lexer)) || lexer_peek_char(lexer) == '_') {
           lexer_advance_char(lexer);
           len++;
         }

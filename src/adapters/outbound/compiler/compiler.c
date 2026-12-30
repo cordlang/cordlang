@@ -64,7 +64,16 @@ CompileResult compiler_parse_source(const char *source, size_t source_len) {
     return result;
   }
   Lexer *lexer = lexer_create(source, source_len);
+  if (!lexer) {
+    result.error = "out of memory creating lexer";
+    return result;
+  }
   Parser *parser = parser_create(lexer);
+  if (!parser) {
+    lexer_destroy(lexer);
+    result.error = "out of memory creating parser";
+    return result;
+  }
   AST *ast = parser_parse(parser);
 
   if (parser->had_error) {

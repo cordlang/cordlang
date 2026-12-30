@@ -57,5 +57,7 @@ int compiler_is_module_ref(const char *s);
  */
 void compiler_wrap_module_body(Node *root, const char *export_name,
                                const char *file_path);
+/* Wrap a body-only entry (without def/route); returns borrowed synthetic def. */
+Node *compiler_wrap_entry_body(Node *root, const char *file_path);
 
 #endif

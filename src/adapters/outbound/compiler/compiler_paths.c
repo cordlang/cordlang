@@ -54,7 +54,8 @@ static char *path_collapse(const char *path) {
     if (strcmp(tok, ".") == 0) {
       /* skip */
     } else if (strcmp(tok, "..") == 0) {
-      if (n > 0) n--;
+      if (n > 0 && strcmp(stack[n - 1], "..") != 0) n--;
+      else if (!is_abs) stack[n++] = tok;
     } else if (tok[0] != '\0') {
       stack[n++] = tok;
     }
@@ -110,25 +111,6 @@ char *path_make_abs(const char *path) {
   char *out = path_collapse(joined);
   free(joined);
   return out;
-}
-
-int path_is_under_root(const char *path, const char *root) {
-  if (!path || !root || !*root) return 0;
-  char *ap = path_make_abs(path);
-  char *ar = path_make_abs(root);
-  if (!ap || !ar) {
-    free(ap);
-    free(ar);
-    return 0;
-  }
-  size_t rl = strlen(ar);
-  int ok = 0;
-  if (strncmp(ap, ar, rl) == 0) {
-    if (ap[rl] == '\0' || ap[rl] == '/') ok = 1;
-  }
-  free(ap);
-  free(ar);
-  return ok;
 }
 
 char *find_project_root(const char *entry_path) {
@@ -214,7 +196,7 @@ char *resolve_module_file(const char *from_file, const char *mod_path,
   if (!candidate) return NULL;
 
   /* Jail: module must stay under project root */
-  if (project_root && !path_is_under_root(candidate, project_root)) {
+  if (project_root && !fs_path_within(project_root, candidate)) {
     free(candidate);
     return NULL;
   }

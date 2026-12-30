@@ -99,6 +99,7 @@ char *compile_service_source(const char *source, size_t source_len,
   }
 
   const char *label = file_label ? file_label : "<buffer>";
+  compiler_wrap_entry_body(result.ast->root, label);
   IrProgram *ir = ir_from_ast(result.ast->root, label);
   char *out = NULL;
   if (want_ir) {
@@ -168,13 +169,15 @@ char *compile_service_file_with_passes(const char *cord_path,
   IrProgram *ir = ir_from_ast(result.ast->root, cord_path);
   clock_t lowered = measure ? clock() : 0;
   if (ir && n_all > 0) {
-    ir = ir_pass_apply(ir, all, n_all);
-    if (!ir) {
+    IrProgram *transformed_ir = ir_pass_apply(ir, all, n_all);
+    if (!transformed_ir) {
+      ir_free(ir);
       free(all);
       ir_pass_names_free(cfg_names, n_cfg);
       compiler_result_free(&result);
       return NULL;
     }
+    ir = transformed_ir;
   }
   free(all);
   ir_pass_names_free(cfg_names, n_cfg);

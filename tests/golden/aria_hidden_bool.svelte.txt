@@ -1,7 +1,18 @@
+<!-- ===== src/pages/CordAppPage.svelte ===== -->
+<!-- cordlang: source=src/pages/CordAppPage.cord -->
+<script>
+</script>
+
+<div class="flex flex-col frame" aria-hidden="true" role="group" data-preview="true">
+  <p>
+    preview slot
+  </p>
+</div>
+
 <!-- ===== src/App.svelte ===== -->
 <!-- cordlang: source=src/app.cord -->
 <script>
-  import { onMount } from 'svelte';
+  import CordAppPage from './pages/CordAppPage.svelte';
 </script>
 
-<p>Empty Cordlang app</p>
+<CordAppPage />

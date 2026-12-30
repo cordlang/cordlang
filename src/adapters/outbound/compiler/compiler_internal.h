@@ -9,7 +9,6 @@ typedef CordStringSet VisitedSet;
 char *module_export_name(const char *mod_path, const char *alias);
 int path_is_module_ref(const char *s);
 char *path_make_abs(const char *path);
-int path_is_under_root(const char *path, const char *root);
 char *find_project_root(const char *entry_path);
 char *resolve_module_file(const char *from_file, const char *mod_path,
                           const char *project_root);

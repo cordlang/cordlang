@@ -1,87 +1,52 @@
 #include "adapters/outbound/parser/parser_internal.h"
 
-Node *parser_parse_for(Parser *p) {
-  (void)parser_advance(p);
-  Node *loop = node_create(NODE_FOR, NULL, p->current.line, p->current.col);
-
-  if (parser_peek(p).type == TOKEN_IDENTIFIER) {
-    Token var = parser_advance(p);
-    loop->value = parser_token_str(var);
-  }
-
-  if (parser_peek(p).type == TOKEN_IDENTIFIER) {
-    Token in_kw = parser_advance(p);
-    char *in_str = parser_token_str(in_kw);
-    if (strcmp(in_str, "in") != 0) {
-      if (loop->value2) free(loop->value2);
-      loop->value2 = in_str;
-    } else {
-      free(in_str);
-    }
-  }
-
-  if (parser_peek(p).type == TOKEN_IDENTIFIER) {
-    Token list = parser_advance(p);
-    loop->value2 = parser_token_str(list);
-  }
-
-  /* optional key=expr for React list keys */
-  if (parser_peek(p).type == TOKEN_IDENTIFIER) {
-    Token maybe = parser_peek(p);
-    char *k = parser_token_str(maybe);
-    if (strcmp(k, "key") == 0) {
-      parser_advance(p);
-      if (parser_match(p, TOKEN_EQUALS)) {
-        Node *attr = node_create(NODE_ATTR, "key", maybe.line, maybe.col);
-        if (parser_peek(p).type == TOKEN_IDENTIFIER || parser_peek(p).type == TOKEN_STRING ||
-            parser_peek(p).type == TOKEN_NUMBER) {
-          Token v = parser_advance(p);
-          attr->value2 = parser_token_str(v);
-          /* allow key=item.id — identifier may already include dots */
-        }
-        node_add_child(loop, attr);
-      }
-    }
-    free(k);
-  }
-
-  if (parser_peek(p).type == TOKEN_NEWLINE) {
-    parser_advance(p);
+static void parse_control_body(Parser *p, Node *parent) {
+  if (parser_match(p, TOKEN_NEWLINE)) {
     Node *body = parser_parse_body(p);
     if (body) {
-      for (size_t i = 0; i < body->children_len; i++) {
-        node_add_child(loop, body->children[i]);
-      }
+      for (size_t i = 0; i < body->children_len; i++)
+        node_add_child(parent, body->children[i]);
       body->children_len = 0;
       node_free(body);
     }
   }
+}
 
+Node *parser_parse_for(Parser *p) {
+  Token kw = parser_advance(p);
+  Node *loop = node_create(NODE_FOR, NULL, kw.line, kw.col);
+  Token var = parser_peek(p);
+  if (!parser_consume(p, TOKEN_IDENTIFIER, "Expected variable name after for"))
+    return loop;
+  loop->value = parser_token_str(var);
+
+  Token in = parser_peek(p);
+  if (in.type != TOKEN_IDENTIFIER || in.len != 2 || memcmp(in.start, "in", 2)) {
+    parser_fail(p, "Expected 'in' after for variable", in.line, in.col);
+    return loop;
+  }
+  parser_advance(p);
+  loop->value2 = parser_capture_control_expr(p, 1);
+
+  Token maybe = parser_peek(p);
+  if (maybe.type == TOKEN_IDENTIFIER && maybe.len == 3 && !memcmp(maybe.start, "key", 3)) {
+    parser_advance(p);
+    if (parser_consume(p, TOKEN_EQUALS, "Expected = after key")) {
+      Node *attr = node_create(NODE_ATTR, "key", maybe.line, maybe.col);
+      attr->value2 = parser_capture_control_expr(p, 0);
+      node_add_child(loop, attr);
+    }
+  }
+  parse_control_body(p, loop);
   return loop;
 }
 
 Node *parser_parse_if(Parser *p) {
-  (void)parser_advance(p);
-  Node *cond_node = node_create(NODE_IF, NULL, p->current.line, p->current.col);
-
-  if (parser_peek(p).type == TOKEN_IDENTIFIER) {
-    Token cond = parser_advance(p);
-    cond_node->value = parser_token_str(cond);
-  }
-
-  if (parser_peek(p).type == TOKEN_NEWLINE) {
-    parser_advance(p);
-    Node *body = parser_parse_body(p);
-    if (body) {
-      for (size_t i = 0; i < body->children_len; i++) {
-        node_add_child(cond_node, body->children[i]);
-      }
-      body->children_len = 0;
-      node_free(body);
-    }
-  }
-
-  return cond_node;
+  Token kw = parser_advance(p);
+  Node *cond = node_create(NODE_IF, NULL, kw.line, kw.col);
+  cond->value = parser_capture_control_expr(p, 0);
+  parse_control_body(p, cond);
+  return cond;
 }
 
 char *parser_capture_expr_line_stop(Parser *p, const char **stop_keywords) {
@@ -176,6 +141,11 @@ char *parser_capture_indent_block(Parser *p) {
   while (parser_peek(p).type != TOKEN_DEDENT && parser_peek(p).type != TOKEN_EOF) {
     while (parser_peek(p).type == TOKEN_NEWLINE) parser_advance(p);
     if (parser_peek(p).type == TOKEN_DEDENT || parser_peek(p).type == TOKEN_EOF) break;
+    if (parser_peek(p).type == TOKEN_INDENT) {
+      Token t = parser_advance(p);
+      parser_fail(p, "Unexpected nested indentation in expression block", t.line, t.col);
+      break;
+    }
     char *line = parser_capture_expr_line(p);
     if (line && line[0]) {
       size_t ll = strlen(line);
@@ -205,6 +175,11 @@ char *parser_capture_indent_object_body(Parser *p) {
   while (parser_peek(p).type != TOKEN_DEDENT && parser_peek(p).type != TOKEN_EOF) {
     while (parser_peek(p).type == TOKEN_NEWLINE) parser_advance(p);
     if (parser_peek(p).type == TOKEN_DEDENT || parser_peek(p).type == TOKEN_EOF) break;
+    if (parser_peek(p).type == TOKEN_INDENT) {
+      Token t = parser_advance(p);
+      parser_fail(p, "Unexpected nested indentation in expression block", t.line, t.col);
+      break;
+    }
     char *line = parser_capture_expr_line(p);
     if (line && line[0]) {
       size_t ll = strlen(line);

@@ -1,6 +1,8 @@
 #include "adapters/outbound/parser/parser_internal.h"
 
 Node *parser_parse_body(Parser *p) {
+  /* Blank/comment lines never alter the indentation of a pending body. */
+  while (parser_match(p, TOKEN_NEWLINE)) {}
   if (parser_peek(p).type == TOKEN_INDENT) {
     parser_advance(p);
     Node *container = node_create(NODE_ROOT, NULL, 0, 0);

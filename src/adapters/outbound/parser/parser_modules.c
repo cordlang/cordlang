@@ -26,7 +26,7 @@ Node *parser_parse_layout(Parser *p) {
     return layout;
   }
 
-  Node *layout = node_create(NODE_COMPONENT_DEF, strdup(lname), line, col);
+  Node *layout = node_create(NODE_COMPONENT_DEF, lname, line, col);
   layout->value2 = strdup("__layout__");
   while (parser_peek(p).type == TOKEN_NEWLINE) parser_advance(p);
   if (parser_peek(p).type == TOKEN_INDENT) {
@@ -44,26 +44,36 @@ Node *parser_parse_layout(Parser *p) {
 
 Node *parser_parse_theme(Parser *p) {
   parser_advance(p);
-  Token name_tok = parser_advance(p);
+  Token name_tok = parser_peek(p);
+  if (!parser_consume(p, TOKEN_IDENTIFIER, "Expected theme name"))
+    return NULL;
   Node *theme = node_adopt(NODE_THEME, parser_token_str(name_tok), name_tok.line, name_tok.col);
+  while (parser_match(p, TOKEN_NEWLINE)) {}
+  if (!parser_consume(p, TOKEN_INDENT, "Expected indented theme body"))
+    return theme;
 
   while (parser_peek(p).type != TOKEN_DEDENT && parser_peek(p).type != TOKEN_EOF) {
-    if (parser_peek(p).type == TOKEN_NEWLINE) { parser_advance(p); continue; }
-    if (parser_peek(p).type == TOKEN_INDENT) { parser_advance(p); continue; }
-    if (parser_peek(p).type == TOKEN_IDENTIFIER) {
-      Token key = parser_advance(p);
-      if (parser_match(p, TOKEN_COLON)) {
-        if (parser_peek(p).type == TOKEN_STRING || parser_peek(p).type == TOKEN_IDENTIFIER || parser_peek(p).type == TOKEN_NUMBER) {
-          Token val = parser_advance(p);
-          char *val_str = parser_token_str(val);
-          Node *entry = node_adopt(NODE_ATTR, parser_token_str(key), key.line, key.col);
-          entry->value2 = val_str;
-          node_add_child(theme, entry);
-        }
-      }
+    if (parser_match(p, TOKEN_NEWLINE)) continue;
+    Token key = parser_peek(p);
+    if (!parser_consume(p, TOKEN_IDENTIFIER, "Expected theme property") ||
+        !parser_consume(p, TOKEN_COLON, "Expected : after theme property"))
+      break;
+    Token val = parser_peek(p);
+    if (val.type != TOKEN_STRING && val.type != TOKEN_IDENTIFIER && val.type != TOKEN_NUMBER) {
+      parser_fail(p, "Expected theme property value", val.line, val.col);
+      break;
+    }
+    parser_advance(p);
+    Node *entry = node_adopt(NODE_ATTR, parser_token_str(key), key.line, key.col);
+    entry->value2 = parser_token_str(val);
+    node_add_child(theme, entry);
+    Token next = parser_peek(p);
+    if (next.type != TOKEN_NEWLINE && next.type != TOKEN_DEDENT && next.type != TOKEN_EOF) {
+      parser_fail(p, "Expected newline after theme property", next.line, next.col);
+      break;
     }
   }
-
+  parser_match(p, TOKEN_DEDENT);
   return theme;
 }
 

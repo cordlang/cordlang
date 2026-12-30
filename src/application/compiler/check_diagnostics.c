@@ -154,7 +154,7 @@ void walk_checks(Node *n, const NameSet *defs, CheckCtx *ctx,
   }
 
   /* AI trap: angle-bracket JSX tags in text / string values */
-  if (n->value) {
+  if ((n->type == NODE_TEXT || n->type == NODE_STRING) && n->value) {
     const char *s = n->value;
     for (size_t i = 0; s[i]; i++) {
       if (s[i] != '<') continue;

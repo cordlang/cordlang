@@ -46,6 +46,18 @@ static char *computed_line(Parser *p) {
   return result;
 }
 
+Node *parser_parse_computed(Parser *p) {
+  parser_advance(p); /* computed */
+  Token name = parser_peek(p);
+  if (!parser_consume(p, TOKEN_IDENTIFIER, "Expected computed name"))
+    return NULL;
+  Node *computed = node_adopt(NODE_COMPUTED_DECL, parser_token_str(name),
+                             name.line, name.col);
+  if (parser_consume(p, TOKEN_EQUALS, "Expected = after computed name"))
+    computed->value2 = computed_line(p);
+  return computed;
+}
+
 Node *parser_parse_prop_node(Parser *p) {
   Token prop = parser_advance(p);
   Node *prop_node =
@@ -66,7 +78,8 @@ Node *parser_parse_def(Parser *p) {
   (void)parser_advance(p); /* def */
 
   if (parser_peek(p).type != TOKEN_IDENTIFIER) {
-    fprintf(stderr, "Expected component name after 'def'\n");
+    Token t = parser_peek(p);
+    parser_fail(p, "Expected component name after 'def'", t.line, t.col);
     return NULL;
   }
 
@@ -223,20 +236,9 @@ Node *parser_parse_def(Parser *p) {
     }
 
     if (strcmp(kw, "computed") == 0) {
-      Token tok = parser_advance(p);
       free(kw);
-      if (parser_peek(p).type == TOKEN_IDENTIFIER) {
-        Token comp = parser_advance(p);
-        Node *computed =
-            node_adopt(NODE_COMPUTED_DECL, parser_token_str(comp), comp.line, comp.col);
-        if (parser_match(p, TOKEN_EQUALS)) {
-          computed->value2 = computed_line(p);
-        } else {
-          parser_fail(p, "Expected = after computed name", comp.line, comp.col);
-        }
-        node_add_child(def, computed);
-      }
-      (void)tok;
+      Node *computed = parser_parse_computed(p);
+      if (computed) node_add_child(def, computed);
       continue;
     }
 

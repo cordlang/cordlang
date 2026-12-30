@@ -120,49 +120,8 @@ Node *parser_parse_attrs(Parser *p, Node *element) {
           char *val_str = parser_token_str(val);
           /* use=tooltip(opts) / transition=fade({duration:200}) — capture call */
           if (val_str && parser_peek(p).type == TOKEN_LPAREN) {
-            char buf[512];
-            size_t n = 0;
-            size_t vlen = strlen(val_str);
-            if (vlen < sizeof(buf)) {
-              memcpy(buf, val_str, vlen);
-              n = vlen;
-            }
-            int depth = 0;
-            while (parser_peek(p).type != TOKEN_EOF && parser_peek(p).type != TOKEN_NEWLINE) {
-              Token t = parser_advance(p);
-              if (t.type == TOKEN_LPAREN) {
-                depth++;
-                if (n + 1 < sizeof(buf)) buf[n++] = '(';
-              } else if (t.type == TOKEN_RPAREN) {
-                if (n + 1 < sizeof(buf)) buf[n++] = ')';
-                depth--;
-                if (depth <= 0) break;
-              } else if (t.type == TOKEN_COMMA) {
-                if (n + 2 < sizeof(buf)) {
-                  buf[n++] = ',';
-                  buf[n++] = ' ';
-                }
-              } else if (t.type == TOKEN_DOT) {
-                if (n + 1 < sizeof(buf)) buf[n++] = '.';
-              } else if (t.type == TOKEN_EQUALS) {
-                if (n + 1 < sizeof(buf)) buf[n++] = '=';
-              } else if (t.type == TOKEN_COLON) {
-                if (n + 1 < sizeof(buf)) buf[n++] = ':';
-              } else {
-                char *s = parser_token_str(t);
-                if (s) {
-                  size_t sl = strlen(s);
-                  if (n + sl < sizeof(buf)) {
-                    memcpy(buf + n, s, sl);
-                    n += sl;
-                  }
-                  free(s);
-                }
-              }
-            }
-            buf[n] = '\0';
             free(val_str);
-            val_str = strdup(buf);
+            val_str = parser_capture_call(p, 0);
           }
           Node *attr = node_adopt(NODE_ATTR, key_str, key.line, key.col);
           attr->value2 = val_str;
