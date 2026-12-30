@@ -69,8 +69,9 @@ CompileResult compiler_parse_project(const char *entry_path) {
   char *project_root = find_project_root(entry_path);
   VisitedSet visited = {0};
   char *canonical = fs_realpath(entry_path);
-  if (!canonical || cord_insert(&visited, canonical) < 0 ||
-      cord_insert(&visited, entry_path) < 0)
+  if (!canonical)
+    snprintf(errbuf, sizeof(errbuf), "cannot resolve entry path '%s'", entry_path);
+  else if (cord_insert(&visited, canonical) < 0 || cord_insert(&visited, entry_path) < 0)
     snprintf(errbuf, sizeof(errbuf), "out of memory indexing entry");
   free(canonical);
 

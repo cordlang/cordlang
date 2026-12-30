@@ -181,20 +181,32 @@ static int copy_tree(const char *src, const char *dst, int mode) {
 }
 #endif
 
-
 /* Resolve an existing directory, including junctions / symlinks, before any
  * writes. For a new destination inspect its nearest existing ancestor. */
 static char *canonical_existing(const char *path) {
 #ifdef _WIN32
-  HANDLE h = CreateFileA(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE |
-                         FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
-                         FILE_FLAG_BACKUP_SEMANTICS, NULL);
+  HANDLE h = CreateFileA(path, FILE_READ_ATTRIBUTES,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                         NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
   if (h == INVALID_HANDLE_VALUE) return NULL;
-  DWORD n = GetFinalPathNameByHandleA(h, NULL, 0, FILE_NAME_NORMALIZED);
-  char *out = n ? malloc(n) : NULL;
-  DWORD actual = out ? GetFinalPathNameByHandleA(h, out, n, FILE_NAME_NORMALIZED) : 0;
+  /* ANSI NULL/0 sizing may exclude the NUL. Use a real wide buffer and
+   * a physical volume identity; these are comparison keys, not reopen paths. */
+  WCHAR initial[512], *wide = initial;
+  DWORD cap = 512, flags = FILE_NAME_NORMALIZED | VOLUME_NAME_NT;
+  DWORD n = GetFinalPathNameByHandleW(h, wide, cap, flags);
+  if (n >= cap) {
+    cap = n < 65536 ? n + 1 : 0;
+    wide = cap ? malloc(cap * sizeof(*wide)) : NULL;
+    n = wide ? GetFinalPathNameByHandleW(h, wide, cap, flags) : 0;
+  }
   CloseHandle(h);
-  if (!actual || actual >= n) { free(out); return NULL; }
+  int bytes = n && n < cap ?
+      WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, -1, NULL, 0, NULL, NULL) : 0;
+  char *out = bytes > 0 ? malloc((size_t)bytes) : NULL;
+  if (out && !WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, -1, out, bytes, NULL, NULL)) {
+    free(out); out = NULL;
+  }
+  if (wide != initial) free(wide);
   return out;
 #else
   return realpath(path, NULL);

@@ -29,7 +29,8 @@ char *fs_dirname(const char *path);
 char *fs_basename(const char *path);
 /* Normalize separators to / and collapse ./ (malloc). */
 char *fs_norm_path(const char *path);
-/* Resolved existing path (malloc), including native symlinks / junctions. */
+/* Resolved existing identity (malloc), including native symlinks / junctions.
+ * Windows returns a UTF-8 NT device path for comparison, not for reopening. */
 char *fs_realpath(const char *path);
 /* Both paths must exist. True for root itself or a descendant. */
 int fs_path_within(const char *root, const char *path);

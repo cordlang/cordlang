@@ -189,7 +189,12 @@ int load_module_into(Node *dst_root, const char *from_file,
   }
 
   char *canonical = fs_realpath(resolved);
-  int added = canonical ? cord_insert(visited, canonical) : -1;
+  if (!canonical) {
+    snprintf(errbuf, errlen, "cannot resolve module path '%s'", resolved);
+    free(resolved);
+    return -1;
+  }
+  int added = cord_insert(visited, canonical);
   free(canonical);
   if (added <= 0) {
     free(resolved);

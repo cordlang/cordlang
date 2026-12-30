@@ -87,6 +87,15 @@ with tempfile.TemporaryDirectory() as folder:
     (project / "Child.cord").write_text('def Child\n  p "child"\n')
     run("check", "../project/app.cord", cwd=sibling)
     run("check", str(project / "app.cord"), cwd=sibling)
+    for path in ("../project/app.cord", str(project / "app.cord")):
+        assert "child" in run("compile", path, "--backend", "react", cwd=sibling)
+    try:
+        (project / "ChildAlias.cord").symlink_to(project / "Child.cord")
+    except (OSError, NotImplementedError):
+        pass  # Windows symlink creation can require extra privileges.
+    else:
+        (project / "app.cord").write_text("use ./Child\nuse ./ChildAlias\ndef Demo\n  Child\n")
+        run("check", "app.cord", cwd=project)
     (project / "Parent.cord").write_text('use ./Child\ndef Parent\n  Child\n')
     (project / "app.cord").write_text("use ./Parent as Alias\ndef Demo\n  Alias\n")
     run("check", "app.cord", cwd=project)

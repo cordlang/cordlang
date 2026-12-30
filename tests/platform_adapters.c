@@ -75,6 +75,14 @@ static void fs_regression(const char *temp) {
   char *file = fs_join(source, "file.txt");
   assert(source && dest && inside && file);
   assert(fs_write_file(file, "hello") == 0);
+  /* The compiler requires physical identities for both its entry file and
+   * imported modules. Absolute and dot-segment aliases must resolve alike. */
+  char *file_alias = fs_join(source, "./file.txt");
+  char *identity = fs_realpath(file);
+  char *alias_identity = fs_realpath(file_alias);
+  assert(identity && alias_identity && strcmp(identity, alias_identity) == 0);
+  assert(fs_realpath(inside) == NULL);
+  free(alias_identity); free(identity); free(file_alias);
   assert(fs_mkdir_p(file) == -1);
   assert(fs_path_within(source, file));
   assert(fs_copy_tree(source, source) == -1);

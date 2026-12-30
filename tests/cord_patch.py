@@ -10,6 +10,10 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 from cord_patch import focus, process
 from cord_diff import unified, apply_exact
 
+# These tests compare literal working-tree bytes; do not let the user's
+# Git configuration rewrite LF (or CRLF) while applying a patch on Windows.
+GIT = ['git', '-c', 'core.autocrlf=false']
+
 
 class PatchTests(unittest.TestCase):
     def setUp(self):
@@ -36,8 +40,8 @@ class PatchTests(unittest.TestCase):
             dict(type='text',part=dict(text='4')),dict(type='step_finish',part=dict(reason='stop'))])
         patch = process(self.root,ticket,events,'events')
         self.assertEqual(self.src.read_bytes(),self.original)
-        subprocess.run(['git','apply','--check','-'],cwd=self.root,input=patch.encode(),check=True)
-        subprocess.run(['git','apply','-'],cwd=self.root,input=patch.encode(),check=True)
+        subprocess.run([*GIT,'apply','--check','-'],cwd=self.root,input=patch.encode(),check=True)
+        subprocess.run([*GIT,'apply','-'],cwd=self.root,input=patch.encode(),check=True)
         expected = self.original.replace(b'name 3',b'name 4')
         self.assertEqual(self.src.read_bytes(),expected)
         self.src.write_bytes(self.original)
@@ -47,11 +51,11 @@ class PatchTests(unittest.TestCase):
             process(self.root,ticket,'5',apply=True)
 
     def test_git_generated(self):
-        subprocess.run(['git','init','-q'],cwd=self.root,check=True)
-        subprocess.run(['git','add','src/app.cord'],cwd=self.root,check=True)
+        subprocess.run([*GIT,'init','-q'],cwd=self.root,check=True)
+        subprocess.run([*GIT,'add','src/app.cord'],cwd=self.root,check=True)
         ticket = self.ticket()
         self.src.write_bytes(self.original.replace(b'name 3',b'name 9'))
-        diff = subprocess.check_output(['git','diff','--no-color'],cwd=self.root)
+        diff = subprocess.check_output([*GIT,'diff','--no-color'],cwd=self.root)
         self.src.write_bytes(self.original)
         process(self.root,ticket,diff.decode(),'diff',True)
         self.assertEqual(self.src.read_bytes(),self.original.replace(b'name 3',b'name 9'))
@@ -62,7 +66,7 @@ class PatchTests(unittest.TestCase):
             self.src.write_bytes(content)
             ticket,_ = focus(self.root,'More','Update',find='Bogotá')
             patch = process(self.root,ticket,'p "Café"\n')
-            subprocess.run(['git','apply','--check','-'],cwd=self.root,input=patch.encode(),check=True)
+            subprocess.run([*GIT,'apply','--check','-'],cwd=self.root,input=patch.encode(),check=True)
             process(self.root,ticket,patch,'diff',True)
             prefix = content[:content.rindex(b'  p')]
             self.assertEqual(self.src.read_bytes(),prefix+'  p "Café"'.encode()+ending)
