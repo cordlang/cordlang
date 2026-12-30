@@ -17,7 +17,6 @@ typedef struct {
   char *out_root;
   int rc;
   int n_files;
-  char files[128][256];
 } ScaffoldCtx;
 
 static int write_path(const char *dir, const char *rel, const char *content) {
@@ -31,17 +30,15 @@ static int write_path(const char *dir, const char *rel, const char *content) {
 static int scaffold_write_src(const char *rel_from_src, const char *content,
                               void *userdata) {
   ScaffoldCtx *ctx = (ScaffoldCtx *)userdata;
-  char rel[512];
-  snprintf(rel, sizeof(rel), "src/%s", rel_from_src);
+  char *rel = fs_join("src", rel_from_src);
+  if (!rel) return -1;
   int rc = write_path(ctx->out_root, rel, content);
+  free(rel);
   if (rc != 0) {
     ctx->rc = rc;
     return rc;
   }
-  if (ctx->n_files < 128) {
-    snprintf(ctx->files[ctx->n_files], sizeof(ctx->files[0]), "%s", rel);
-    ctx->n_files++;
-  }
+  ctx->n_files++;
   return 0;
 }
 
@@ -84,7 +81,8 @@ static int write_next_skeleton(const char *out) {
       "  \"dependencies\": {\n"
       "    \"next\": \"^15.1.0\",\n"
       "    \"react\": \"^19.0.0\",\n"
-      "    \"react-dom\": \"^19.0.0\"\n"
+      "    \"react-dom\": \"^19.0.0\",\n"
+      "    \"react-router-dom\": \"^6.28.0\"\n"
       "  }\n"
       "}\n";
 
@@ -99,6 +97,8 @@ static int write_next_skeleton(const char *out) {
   const char *gitignore = "node_modules\n.next\nout\n.DS_Store\n*.local\n";
 
   const char *layout =
+      "import '../src/theme.css'\n"
+      "\n"
       "export const metadata = {\n"
       "  title: 'Cordlang Next App',\n"
       "}\n"
@@ -116,7 +116,8 @@ static int write_next_skeleton(const char *out) {
   const char *page =
       "'use client'\n"
       "\n"
-      "import App from '../src/App.jsx'\n"
+      "import dynamic from 'next/dynamic'\n"
+      "const App = dynamic(() => import('../src/App.jsx'), { ssr: false })\n"
       "\n"
       "export default function Page() {\n"
       "  return <App />\n"
@@ -158,15 +159,25 @@ int next_scaffold_from_ir(const char *project_dir, IrProgram *ir) {
 
   {
     char *theme_css = theme_css_generate_from_ir(ir);
-    if (theme_css) {
-      rc |= write_path(out, "src/theme.css", theme_css);
-      free(theme_css);
+    rc |= write_path(out, "src/theme.css", theme_css ? theme_css : "");
+    free(theme_css);
+    char *public_src = fs_join(project_dir, "public");
+    char *public_dst = fs_join(out, "public");
+    if (public_src && fs_is_dir(public_src)) {
+      if (!public_dst || fs_copy_tree(public_src, public_dst) != 0) rc = -1;
     }
+    free(public_src);
+    free(public_dst);
     char *fonts_dir = fs_join(out, "public/fonts");
     if (fonts_dir) {
       font_cache_install_from_ir(ir, fonts_dir);
       free(fonts_dir);
     }
+  }
+
+  if (rc != 0) {
+    free(out);
+    return -1;
   }
 
   ScaffoldCtx ctx;

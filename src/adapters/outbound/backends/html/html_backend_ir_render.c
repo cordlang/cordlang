@@ -12,10 +12,11 @@ void htmlb_gen_ir_children(StrBuf *sb, IrNode *node, int depth) {
       htmlb_sb_indent(sb, depth);
       htmlb_sb_append(sb, "<div class=\"cl-loop\">\n");
       htmlb_sb_indent(sb, depth + 1);
-      htmlb_sb_appendf(sb,
-                 "<div class=\"cl-loop-label\">for %s in %s — lista estática "
-                 "(preview; no each dinámico)</div>\n",
-                 var, list);
+      htmlb_sb_append(sb, "<div class=\"cl-loop-label\">for ");
+      htmlb_html_escape_append(sb, var);
+      htmlb_sb_append(sb, " in ");
+      htmlb_html_escape_append(sb, list);
+      htmlb_sb_append(sb, " — lista estática (preview; no each dinámico)</div>\n");
       for (int sample = 0; sample < 2; sample++) {
         for (size_t j = 0; j < child->n_kids; j++)
           htmlb_gen_ir_node(sb, child->kids[j], depth + 1);

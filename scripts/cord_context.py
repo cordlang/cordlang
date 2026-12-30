@@ -10,7 +10,7 @@ SCHEMA = Path(__file__).resolve().parents[1]/'docs/schema/semantic.json'
 
 
 def diagnostics(root):
-    p = subprocess.run([CLI,'check','--json'],cwd=root,capture_output=True,text=True)
+    p = subprocess.run([CLI,'check','--json'],cwd=root,capture_output=True,text=True,encoding="utf8")
     if p.returncode not in (0,1):
         raise ValueError('Could not run project diagnostics')
     items = json.loads(p.stdout)
@@ -26,7 +26,7 @@ def context(args):
     if args.revision and args.revision != rev:
         raise ValueError('Stale project revision')
     result = subprocess.run([CLI,'ai','inspect',args.name,'.'],cwd=root,
-                            capture_output=True,text=True,check=True)
+                            capture_output=True,text=True,encoding="utf8",check=True)
     rows = result.stdout.splitlines()
     data = json.loads(SCHEMA.read_text(encoding='utf8'))
     for feature in args.feature:

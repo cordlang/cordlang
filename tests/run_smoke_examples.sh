@@ -17,16 +17,18 @@ fi
 
 fail=0
 pass=0
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
 
 check_one() {
   local label="$1"
   shift
-  if "$CORDLANG" check "$@" >/tmp/cord_smoke_out.txt 2>/tmp/cord_smoke_err.txt; then
+  if "$CORDLANG" check "$@" >"$TMP/out" 2>"$TMP/err"; then
     echo "PASS: $label"
     pass=$((pass + 1))
   else
     echo "FAIL: $label"
-    cat /tmp/cord_smoke_err.txt /tmp/cord_smoke_out.txt | head -40
+    sed -n '1,40p' "$TMP/err" "$TMP/out"
     fail=$((fail + 1))
   fi
 }
@@ -36,7 +38,7 @@ for tpl in "$ROOT"/templates/*/cordlang.json; do
   dir="$(dirname "$tpl")"
   name="$(basename "$dir")"
   if [[ -f "$dir/src/app.cord" ]]; then
-    (cd "$dir" && check_one "template/$name" )
+    check_one "template/$name" "$dir"
   else
     echo "SKIP: template/$name (no src/app.cord)"
   fi

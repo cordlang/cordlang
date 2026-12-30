@@ -9,7 +9,7 @@ void statich_gen_layout_table(StrBuf *sb, IrNode *node, int depth, LayKind lay) 
   statich_sb_append(sb, "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"");
   if (style.len > 0) {
     statich_sb_append(sb, " style=\"");
-    statich_sb_append(sb, style.buf);
+    statich_html_escape_append(sb, style.buf);
     statich_sb_append(sb, "\"");
   }
   statich_sb_append(sb, ">\n");
@@ -70,7 +70,7 @@ void statich_gen_element(StrBuf *sb, IrNode *node, int depth) {
                   "cellspacing=\"0\" border=\"0\"");
     if (style.len > 0) {
       statich_sb_append(sb, " style=\"");
-      statich_sb_append(sb, style.buf);
+      statich_html_escape_append(sb, style.buf);
       statich_sb_append(sb, "\"");
     }
     statich_sb_append(sb, ">\n");
@@ -113,7 +113,7 @@ void statich_gen_element(StrBuf *sb, IrNode *node, int depth) {
   statich_emit_html_attrs(sb, node, tag);
   if (style.len > 0) {
     statich_sb_append(sb, " style=\"");
-    statich_sb_append(sb, style.buf);
+    statich_html_escape_append(sb, style.buf);
     statich_sb_append(sb, "\"");
   }
   free(style.buf);
@@ -135,8 +135,9 @@ void statich_gen_children(StrBuf *sb, IrNode *node, int depth) {
     if (!c || statich_is_decl_only(c)) continue;
     if (c->kind == IR_IF) {
       statich_sb_indent(sb, depth);
-      statich_sb_appendf(sb, "<!-- if %s (static: true branch) -->\n",
-                 c->value ? c->value : "true");
+      statich_sb_append(sb, "<!-- if ");
+      statich_html_escape_append(sb, c->value ? c->value : "true");
+      statich_sb_append(sb, " (static: true branch) -->\n");
       for (size_t j = 0; j < c->n_kids; j++) {
         IrNode *kc = c->kids[j];
         if (kc && kc->kind == IR_TEXT && kc->value &&
@@ -152,8 +153,11 @@ void statich_gen_children(StrBuf *sb, IrNode *node, int depth) {
       }
     } else if (c->kind == IR_FOR) {
       statich_sb_indent(sb, depth);
-      statich_sb_appendf(sb, "<!-- for %s in %s (static: 1 sample) -->\n",
-                 c->name ? c->name : "item", c->value ? c->value : "items");
+      statich_sb_append(sb, "<!-- for ");
+      statich_html_escape_append(sb, c->name ? c->name : "item");
+      statich_sb_append(sb, " in ");
+      statich_html_escape_append(sb, c->value ? c->value : "items");
+      statich_sb_append(sb, " (static: 1 sample) -->\n");
       for (size_t j = 0; j < c->n_kids; j++) statich_gen_node(sb, c->kids[j], depth);
     } else {
       statich_gen_node(sb, c, depth);

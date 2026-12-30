@@ -9,8 +9,11 @@ void htmlb_gen_children(StrBuf *sb, Node *node, int depth) {
       htmlb_sb_indent(sb, depth);
       htmlb_sb_append(sb, "<div class=\"cl-loop\">\n");
       htmlb_sb_indent(sb, depth + 1);
-      htmlb_sb_appendf(sb, "<div class=\"cl-loop-label\">for %s in %s — preview (2 samples)</div>\n",
-                 var, list);
+      htmlb_sb_append(sb, "<div class=\"cl-loop-label\">for ");
+      htmlb_html_escape_append(sb, var);
+      htmlb_sb_append(sb, " in ");
+      htmlb_html_escape_append(sb, list);
+      htmlb_sb_append(sb, " — preview (2 samples)</div>\n");
       /* Render body twice as demo samples */
       for (int sample = 0; sample < 2; sample++) {
         for (size_t j = 0; j < child->children_len; j++) {
@@ -22,7 +25,9 @@ void htmlb_gen_children(StrBuf *sb, Node *node, int depth) {
     } else if (child->type == NODE_IF) {
       const char *cond = child->value ? child->value : "true";
       htmlb_sb_indent(sb, depth);
-      htmlb_sb_appendf(sb, "<!-- if %s (preview shows true branch) -->\n", cond);
+      htmlb_sb_append(sb, "<!-- if ");
+      htmlb_html_escape_append(sb, cond);
+      htmlb_sb_append(sb, " (preview shows true branch) -->\n");
       for (size_t j = 0; j < child->children_len; j++) {
         htmlb_gen_node(sb, child->children[j], depth);
       }

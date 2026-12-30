@@ -100,13 +100,18 @@ int fs_memory_mount(const FsMemoryFile *files, size_t count,
       return -1;
     }
     mounted[i].path = memory_normalize_path(files[i].path, cwd);
-    if (!mounted[i].path) {
+    if (!mounted[i].path || strcmp(mounted[i].path, "/") == 0) {
       memory_files_free(mounted, count);
       free(cwd);
       return -1;
     }
     for (size_t j = 0; j < i; j++) {
-      if (strcmp(mounted[i].path, mounted[j].path) == 0) {
+      const char *a = mounted[i].path, *b = mounted[j].path;
+      size_t na = strlen(a), nb = strlen(b);
+      /* One virtual path may not be both a file and a parent directory. */
+      if (strcmp(a, b) == 0 ||
+          (na < nb && strncmp(a, b, na) == 0 && b[na] == '/') ||
+          (nb < na && strncmp(a, b, nb) == 0 && a[nb] == '/')) {
         memory_files_free(mounted, count);
         free(cwd);
         return -1;

@@ -89,7 +89,6 @@ int solid_ir_gen_solid_component_element(StrBuf *sb, IrNode *node, int depth,
     solid_ir_sb_indent(sb, depth);
     solid_ir_sb_appendf(sb, "</%s>\n", tag);
     return 1;
-    return 1;
 }
 
 int solid_ir_gen_solid_special_element(StrBuf *sb, IrNode *node, int depth,
@@ -121,7 +120,7 @@ int solid_ir_gen_solid_special_element(StrBuf *sb, IrNode *node, int depth,
   if (strcmp(tag, "slot") == 0 || node->kind == IR_SLOT) {
     solid_ir_sb_indent(sb, depth);
     if (ctx && ctx->is_layout) {
-      solid_ir_sb_append(sb, "<Outlet />\n");
+      solid_ir_sb_append(sb, "{__cordLayoutProps.children}\n");
       ctx->use_router = 1;
     } else {
       solid_ir_sb_append(sb, "{children}\n");
@@ -179,16 +178,17 @@ void solid_ir_gen_solid_dom_attributes(StrBuf *sb, IrNode *node, const char *tag
 
     if (use_link &&
         (strcmp(child->name, "to") == 0 || strcmp(child->name, "href") == 0)) {
-      solid_ir_sb_append(sb, " to=");
-      solid_ir_emit_jsx_value(sb, child->value ? child->value : "/", 0);
+      const char *href = child->value ? child->value : "/";
+      if (!url_href_is_safe(href)) href = "#";
+      solid_ir_sb_append(sb, " href=");
+      solid_ir_emit_jsx_attr_string(sb, href);
       continue;
     }
     if (strcmp(child->name, "to") == 0) {
       const char *href = child->value ? child->value : "/";
       if (!url_href_is_safe(href)) href = "#";
-      char *esc = js_escape_dq_dup(href);
-      solid_ir_sb_appendf(sb, " href=\"%s\"", esc ? esc : "#");
-      free(esc);
+      solid_ir_sb_append(sb, " href=");
+      solid_ir_emit_jsx_attr_string(sb, href);
       continue;
     }
     if (strcmp(child->name, "action") == 0 && child->value) {
@@ -221,11 +221,16 @@ void solid_ir_gen_solid_dom_attributes(StrBuf *sb, IrNode *node, const char *tag
         free(body);
       } else if (child->value && solid_ir_looks_like_js_expr(child->value) &&
                  strchr(child->value, '.')) {
-        solid_ir_sb_appendf(sb, " %s={%s}", an, child->value);
+        solid_ir_sb_appendf(sb, " %s={", an);
+        solid_ir_solid_emit_expr(sb, child->value, ctx);
+        solid_ir_sb_append(sb, "}");
       } else if (child->value && solid_ir_looks_like_number(child->value)) {
         solid_ir_sb_appendf(sb, " %s={%s}", an, child->value);
       } else {
-        solid_ir_sb_appendf(sb, " %s=\"%s\"", an, child->value ? child->value : "");
+        solid_ir_sb_appendf(sb, " %s=", an);
+        const char *value = child->value ? child->value : "";
+        if (strcmp(an, "href") == 0 && !url_href_is_safe(value)) value = "#";
+        solid_ir_emit_jsx_attr_string(sb, value);
       }
     } else if (strcmp(child->name, "bind") == 0 && child->value) {
       const char *bn = child->value;
@@ -237,21 +242,24 @@ void solid_ir_gen_solid_dom_attributes(StrBuf *sb, IrNode *node, const char *tag
           has_name = 1;
       }
       if (strchr(bn, '.')) {
-        solid_ir_sb_appendf(sb, " value={%s}", bn);
+        solid_ir_sb_append(sb, " value={");
+        solid_ir_solid_emit_expr(sb, bn, ctx);
+        solid_ir_sb_append(sb, "}");
         solid_ir_sb_appendf(sb, " onChange={(e) => { /* bind %s */ }}", bn);
       } else {
         snprintf(setter, sizeof(setter), "set%c%s",
                  (char)toupper((unsigned char)bn[0]), bn + 1);
-        solid_ir_sb_appendf(sb, " value={%s}", bn);
-        solid_ir_sb_appendf(sb, " onChange={(e) => %s(e.target.value)}", setter);
+        solid_ir_sb_append(sb, " value={");
+        solid_ir_solid_emit_expr(sb, bn, ctx);
+        solid_ir_sb_append(sb, "}");
+        solid_ir_sb_appendf(sb, " onInput={(e) => %s(e.currentTarget.value)}", setter);
         if (!has_name) solid_ir_sb_appendf(sb, " name=\"%s\"", bn);
       }
     } else if (strcmp(child->name, "ref") == 0 && child->value) {
       solid_ir_sb_appendf(sb, " ref={%s}", child->value);
     } else if (solid_ir_is_dom_a11y_or_data_attr(child->name)) {
-      char *esc = js_escape_dq_dup(child->value ? child->value : "");
-      solid_ir_sb_appendf(sb, " %s=\"%s\"", child->name, esc ? esc : "");
-      free(esc);
+      solid_ir_sb_appendf(sb, " %s=", child->name);
+      solid_ir_emit_jsx_attr_string(sb, child->value ? child->value : "");
     } else {
       solid_ir_sb_appendf(sb, " %s=", child->name);
       solid_ir_emit_jsx_value(sb, child->value, 0);

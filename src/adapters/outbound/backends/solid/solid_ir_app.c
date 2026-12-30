@@ -58,6 +58,14 @@ SolidUnit *solid_ir_find_layout_for_route_ir(SolidProject *proj, IrNode *route) 
   return first;
 }
 
+static SolidUnit *root_unit(SolidProject *proj) {
+  SolidUnit *app = solid_ir_project_find_unit(proj, "App");
+  if (app && app->kind != RK_LAYOUT) return app;
+  for (int i = 0; i < proj->n_units; i++)
+    if (proj->units[i].kind == RK_PAGE) return &proj->units[i];
+  return proj->n_units > 0 ? &proj->units[0] : NULL;
+}
+
 char *solid_ir_gen_app_module_ir(SolidProject *proj) {
   StrBuf out;
   solid_ir_sb_init(&out);
@@ -129,19 +137,23 @@ char *solid_ir_gen_app_module_ir(SolidProject *proj) {
                  comp);
     }
   } else if (proj->n_units > 0) {
-    SolidUnit *root = NULL;
-    for (int i = 0; i < proj->n_units; i++) {
-      if (proj->units[i].kind == RK_PAGE) {
-        root = &proj->units[i];
-        break;
-      }
-    }
-    if (!root) root = &proj->units[0];
+    SolidUnit *root = root_unit(proj);
     solid_ir_sb_appendf(&out, "import %s from './%s/%s';\n", root->name, root->dir,
                root->name);
   }
 
-  solid_ir_sb_append(&out, "\nexport default function App() {\n");
+  /* A component named App can be imported under this exact name. The
+   * generated wrapper must not redeclare that binding. */
+  int has_app = 0;
+  if (proj->n_routes > 0 || proj->has_router) {
+    for (int i = 0; i < proj->n_units; i++)
+      if (imported[i] && strcmp(proj->units[i].name, "App") == 0) has_app = 1;
+  } else {
+    SolidUnit *root = root_unit(proj);
+    has_app = root && strcmp(root->name, "App") == 0;
+  }
+  solid_ir_sb_append(&out, has_app ? "\nexport default function () {\n" :
+                                      "\nexport default function App() {\n");
 
   if (proj->n_routes > 0) {
     solid_ir_sb_append(&out, "  return (\n");
@@ -199,14 +211,7 @@ char *solid_ir_gen_app_module_ir(SolidProject *proj) {
     if (proj->n_page_nodes > 1) solid_ir_sb_append(&out, "    </>\n");
     solid_ir_sb_append(&out, "  );\n");
   } else if (proj->n_units > 0) {
-    SolidUnit *root = NULL;
-    for (int i = 0; i < proj->n_units; i++) {
-      if (proj->units[i].kind == RK_PAGE) {
-        root = &proj->units[i];
-        break;
-      }
-    }
-    if (!root) root = &proj->units[0];
+    SolidUnit *root = root_unit(proj);
     solid_ir_sb_appendf(&out, "  return <%s />;\n", root->name);
   } else {
     solid_ir_sb_append(&out, "  return null;\n");

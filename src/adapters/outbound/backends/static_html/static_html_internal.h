@@ -2,6 +2,7 @@
 #define CORDLANG_STATIC_HTML_INTERNAL_H
 #include "adapters/outbound/backends/static_html/static_html.h"
 #include "domain/interpreter/interp.h"
+#include "adapters/outbound/text/html_escape.h"
 #include <ctype.h>
 #include <stdarg.h>
 #include <stddef.h>

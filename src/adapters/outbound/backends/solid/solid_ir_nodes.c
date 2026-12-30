@@ -28,7 +28,9 @@ void solid_ir_gen_ir_interpolation(StrBuf *sb, IrNode *node, int depth, GenCtx *
           }
         }
       } else if (c->kind == IR_INTERP && c->value) {
-        solid_ir_sb_appendf(sb, "${%s}", c->value);
+        solid_ir_sb_append(sb, "${");
+        solid_ir_solid_emit_expr(sb, c->value, ctx);
+        solid_ir_sb_append(sb, "}");
       }
     }
     solid_ir_sb_append(sb, "`}\n");
@@ -44,7 +46,7 @@ void solid_ir_gen_ir_node(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
     case IR_SLOT:
       solid_ir_sb_indent(sb, depth);
       if (ctx && ctx->is_layout) {
-        solid_ir_sb_append(sb, "<Outlet />\n");
+        solid_ir_sb_append(sb, "{__cordLayoutProps.children}\n");
         ctx->use_router = 1;
       } else {
         solid_ir_sb_append(sb, "{children}\n");
@@ -95,7 +97,9 @@ void solid_ir_gen_ir_node(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
       } else if (solid_ir_ir_hook_is(node, "empty")) {
         const char *cond = node->value ? node->value : "true";
         solid_ir_sb_indent(sb, depth);
-        solid_ir_sb_appendf(sb, "{(%s) ? (\n", cond);
+        solid_ir_sb_append(sb, "{(");
+        solid_ir_solid_emit_expr(sb, cond, ctx);
+        solid_ir_sb_append(sb, ") ? (\n");
         solid_ir_sb_indent(sb, depth + 1);
         solid_ir_sb_append(sb, "<>\n");
         for (size_t i = 0; i < node->n_kids; i++)
@@ -107,17 +111,13 @@ void solid_ir_gen_ir_node(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
       } else if (solid_ir_ir_hook_is(node, "portal")) {
         if (ctx) ctx->use_portal = 1;
         solid_ir_sb_indent(sb, depth);
-        solid_ir_sb_append(sb, "{createPortal(\n");
-        solid_ir_sb_indent(sb, depth + 1);
-        solid_ir_sb_append(sb, "<>\n");
+        solid_ir_sb_append(sb, "<Portal mount={");
+        solid_ir_solid_emit_expr(sb, node->value ? node->value : "document.body", ctx);
+        solid_ir_sb_append(sb, "}>\n");
         for (size_t i = 0; i < node->n_kids; i++)
-          solid_ir_gen_ir_node(sb, node->kids[i], depth + 2, ctx);
-        solid_ir_sb_indent(sb, depth + 1);
-        solid_ir_sb_append(sb, "</>,\n");
-        solid_ir_sb_indent(sb, depth + 1);
-        solid_ir_sb_appendf(sb, "%s\n", node->value ? node->value : "document.body");
+          solid_ir_gen_ir_node(sb, node->kids[i], depth + 1, ctx);
         solid_ir_sb_indent(sb, depth);
-        solid_ir_sb_append(sb, ")}\n");
+        solid_ir_sb_append(sb, "</Portal>\n");
       } else if (solid_ir_ir_hook_is(node, "errorBoundary")) {
         if (ctx) ctx->use_error_boundary = 1;
         IrNode *fb_node = NULL;

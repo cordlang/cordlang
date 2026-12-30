@@ -69,7 +69,7 @@ char *font_cache_path_if_exists(const char *slug_weight_woff2) {
   char *path = fs_join(dir, slug_weight_woff2);
   free(dir);
   if (!path) return NULL;
-  if (!fs_exists(path) || fs_is_dir(path)) {
+  if (!fs_exists(path) || fs_is_dir(path) || !font_cache_valid_woff2(path)) {
     free(path);
     return NULL;
   }

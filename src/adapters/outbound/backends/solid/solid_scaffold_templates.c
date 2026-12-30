@@ -58,7 +58,6 @@ int solid_scaffold_write_vite_skeleton(const char *project_dir, const char *out)
            lang_e, title_e);
 
   const char *main_jsx =
-      "/* @jsxImportSource solid-js */\n"
       "import { render } from 'solid-js/web'\n"
       "import App from './App.jsx'\n"
       "import './index.css'\n"

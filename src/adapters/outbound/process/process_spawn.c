@@ -23,43 +23,35 @@ int process_run(const char *cwd, char *const argv[], int wait_child) {
 #include <windows.h>
 #else
 #include <errno.h>
+#include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
 
 #ifdef _WIN32
+static int append_win_char(char *dst, size_t dst_sz, size_t *len, char c) {
+  if (*len + 1 >= dst_sz) return -1;
+  dst[(*len)++] = c;
+  return 0;
+}
+
+/* Quote one argument for the Windows C runtime: backslashes are doubled only
+ * before a literal quote or the closing quote of a quoted argument. */
 static int append_win_arg(char *dst, size_t dst_sz, size_t *len, const char *arg) {
   if (!arg) arg = "";
-  int need_quote = 0;
-  for (const char *p = arg; *p; p++) {
-    if (*p == ' ' || *p == '\t' || *p == '"') {
-      need_quote = 1;
-      break;
-    }
+  int quoted = !*arg || strpbrk(arg, " \t\"") != NULL;
+  if (quoted && append_win_char(dst, dst_sz, len, '"')) return -1;
+  const char *p = arg;
+  for (;;) {
+    size_t slashes = 0;
+    while (*p == '\\') { slashes++; p++; }
+    if (*p == '"' || (!*p && quoted)) slashes *= 2;
+    if (*p == '"') slashes++;
+    while (slashes-- > 0) if (append_win_char(dst, dst_sz, len, '\\')) return -1;
+    if (!*p) break;
+    if (append_win_char(dst, dst_sz, len, *p++)) return -1;
   }
-
-  size_t n = *len;
-  if (need_quote) {
-    if (n + 1 >= dst_sz) return -1;
-    dst[n++] = '"';
-  }
-
-  for (const char *p = arg; *p; p++) {
-    if (*p == '"') {
-      if (n + 2 >= dst_sz) return -1;
-      dst[n++] = '\\';
-      dst[n++] = '"';
-    } else {
-      if (n + 1 >= dst_sz) return -1;
-      dst[n++] = *p;
-    }
-  }
-
-  if (need_quote) {
-    if (n + 1 >= dst_sz) return -1;
-    dst[n++] = '"';
-  }
-  *len = n;
+  if (quoted && append_win_char(dst, dst_sz, len, '"')) return -1;
   return 0;
 }
 
@@ -92,6 +84,7 @@ int process_run(const char *cwd, char *const argv[], int wait_child) {
   DWORD found = SearchPathA(NULL, argv[0], ".exe", MAX_PATH, app, NULL);
   if (!found) found = SearchPathA(NULL, argv[0], ".cmd", MAX_PATH, app, NULL);
   if (!found) found = SearchPathA(NULL, argv[0], ".bat", MAX_PATH, app, NULL);
+  if (found >= sizeof(app)) return -1;
   if (found) app_ptr = app;
 
   STARTUPINFOA si;
@@ -146,38 +139,64 @@ int process_run(const char *cwd, char *const argv[], int wait_child) {
 
 #else /* POSIX */
 
+static void child_failed(int error_fd, const char *what) {
+  int error = errno;
+  fprintf(stderr, "Error: process_run: %s: %s\n", what, strerror(error));
+  ssize_t n;
+  do { n = write(error_fd, &error, sizeof(error)); } while (n < 0 && errno == EINTR);
+  _exit(127);
+}
+
+static int wait_for_child(pid_t pid, int *status) {
+  pid_t result;
+  do { result = waitpid(pid, status, 0); } while (result < 0 && errno == EINTR);
+  return result == pid ? 0 : -1;
+}
+
 int process_run(const char *cwd, char *const argv[], int wait_child) {
   if (!argv || !argv[0]) return -1;
 
+  /* CLOEXEC closes the write end only when exec succeeds. This lets the
+   * caller distinguish launch failure from a legitimate exit status 127. */
+  int errors[2];
+  if (pipe(errors) != 0) return -1;
+  if (fcntl(errors[1], F_SETFD, FD_CLOEXEC) == -1) {
+    close(errors[0]);
+    close(errors[1]);
+    return -1;
+  }
   pid_t pid = fork();
   if (pid < 0) {
+    close(errors[0]);
+    close(errors[1]);
     fprintf(stderr, "Error: process_run: fork failed: %s\n", strerror(errno));
     return -1;
   }
 
   if (pid == 0) {
-    if (cwd && cwd[0] && chdir(cwd) != 0) {
-      fprintf(stderr, "Error: process_run: chdir(%s): %s\n", cwd,
-              strerror(errno));
-      _exit(127);
-    }
+    close(errors[0]);
+    if (cwd && cwd[0] && chdir(cwd) != 0) child_failed(errors[1], "chdir");
     if (!wait_child) {
-      setsid();
+      if (setsid() < 0) child_failed(errors[1], "setsid");
+      pid_t grandchild = fork();
+      if (grandchild < 0) child_failed(errors[1], "fork");
+      if (grandchild > 0) _exit(0);
     }
     execvp(argv[0], argv);
-    fprintf(stderr, "Error: process_run: execvp(%s): %s\n", argv[0],
-            strerror(errno));
-    _exit(127);
+    child_failed(errors[1], "execvp");
   }
 
-  if (!wait_child) return 0;
+  close(errors[1]);
+  int launch_error;
+  ssize_t result;
+  do { result = read(errors[0], &launch_error, sizeof(launch_error)); }
+  while (result < 0 && errno == EINTR);
+  close(errors[0]);
 
+  /* For detached launches, only reap the short-lived intermediate process. */
   int status = 0;
-  if (waitpid(pid, &status, 0) < 0) {
-    fprintf(stderr, "Error: process_run: waitpid failed: %s\n",
-            strerror(errno));
-    return -1;
-  }
+  if (wait_for_child(pid, &status) != 0) return -1;
+  if (result != 0) return -1;
   if (WIFEXITED(status)) return WEXITSTATUS(status);
   if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
   return 1;

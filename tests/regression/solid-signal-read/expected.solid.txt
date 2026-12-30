@@ -1,0 +1,71 @@
+// ===== src/components/Helper.jsx =====
+/* cordlang: source=src/components/Helper.cord */
+
+export default function Helper({  }) {
+  return (
+    <>
+      <p>
+        {'helper'}
+      </p>
+    </>
+  );
+}
+
+// ===== src/components/App.jsx =====
+/* cordlang: source=src/components/App.cord */
+import { createSignal, createMemo } from 'solid-js';
+
+export default function App({ items }) {
+  const [visible, setVisible] = createSignal(true);
+  const [count, setCount] = createSignal(0);
+  const [name, setName] = createSignal("Hi");
+  const doubled = createMemo(() => (count() * 2));
+  return (
+    <>
+      <div class="flex flex-col">
+        <p>
+          {'Count '}
+          {count()}
+        </p>
+        <p>
+          {count()}
+        </p>
+        <p>
+          {doubled()}
+        </p>
+        <input value={name()} onInput={(e) => setName(e.currentTarget.value)} name="name" placeholder="Say &quot;hi&quot;" type="text" />
+        <button class="btn" onClick={() => setName("name")}>
+          {'Change'}
+        </button>
+        {visible() ? (
+          <>
+            <p>
+              {'show'}
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              {'hide'}
+            </p>
+          </>
+        )}
+        {(items || []).map((row, idx) => (
+          <>
+            <p>
+              {row.name}
+            </p>
+          </>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ===== src/App.jsx =====
+/* cordlang: source=src/app.cord */
+import App from './components/App';
+
+export default function () {
+  return <App />;
+}

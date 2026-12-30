@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, dev]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, dev]
 
 jobs:
   test-windows:
@@ -46,6 +46,14 @@ jobs:
         run: |
           powershell -ExecutionPolicy Bypass -File tests\run_tests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Compiler, backends, tooling and platform regressions
+        shell: pwsh
+        run: |
+          foreach ($test in @("compact_scale", "compiler_core_audit", "backend_correctness", "tooling_regressions", "platform_regressions", "cord_edit", "cord_patch")) {
+            python "tests/$test.py"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Native WASM project smoke
         shell: pwsh
@@ -107,6 +115,12 @@ jobs:
           chmod +x tests/run_tests.sh tests/run_template_check.sh tests/run_smoke_examples.sh tests/run_backend_parity.sh playground/smoke_native.sh
           ./tests/run_tests.sh
 
+      - name: Compiler, backends, tooling and platform regressions
+        run: |
+          for test in compact_scale compiler_core_audit backend_correctness tooling_regressions platform_regressions cord_edit cord_patch; do
+            python3 "tests/$test.py"
+          done
+
       - name: Native WASM project smoke
         run: ./playground/smoke_native.sh
 
@@ -141,6 +155,15 @@ jobs:
         run: |
           chmod +x tests/run_tests.sh
           ASAN_OPTIONS=detect_leaks=1 ./tests/run_tests.sh
+
+      - name: Compiler, backends, tooling and platform regressions under ASAN
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+          CORDLANG_PLATFORM_SANITIZE: "1"
+        run: |
+          for test in compact_scale compiler_core_audit backend_correctness tooling_regressions platform_regressions cord_edit cord_patch; do
+            python3 "tests/$test.py"
+          done
 
       - name: Template check under ASAN leaks
         run: |

@@ -29,6 +29,10 @@ char *fs_dirname(const char *path);
 char *fs_basename(const char *path);
 /* Normalize separators to / and collapse ./ (malloc). */
 char *fs_norm_path(const char *path);
+/* Resolved existing path (malloc), including native symlinks / junctions. */
+char *fs_realpath(const char *path);
+/* Both paths must exist. True for root itself or a descendant. */
+int fs_path_within(const char *root, const char *path);
 /* Copy a single file (creates parent dirs). 0 = ok. */
 int fs_copy_file(const char *src, const char *dst);
 /* Recursively copy directory tree (creates dst). 0 = ok. */

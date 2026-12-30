@@ -1,5 +1,9 @@
 #include "adapters/outbound/backends/solid/solid_ir_internal.h"
 
+static int identifier_byte(unsigned char c) {
+  return isalnum(c) || c == '_' || c == '$';
+}
+
 void solid_ir_solid_emit_expr(StrBuf *sb, const char *expr, GenCtx *ctx) {
   if (!expr) {
     solid_ir_sb_append(sb, "undefined");
@@ -11,29 +15,47 @@ void solid_ir_solid_emit_expr(StrBuf *sb, const char *expr, GenCtx *ctx) {
   }
   const char *p = expr;
   while (*p) {
-    if (isalpha((unsigned char)*p) || *p == '_' || *p == '$') {
+    if (*p == '"' || *p == '\'' || *p == '`') {
+      /* Preserve string literals verbatim, including escaped delimiters. */
+      char quote = *p;
+      char first[2] = {*p++, 0};
+      solid_ir_sb_append(sb, first);
+      while (*p) {
+        char ch[2] = {*p++, 0};
+        solid_ir_sb_append(sb, ch);
+        if (ch[0] == '\\' && *p) {
+          ch[0] = *p++;
+          solid_ir_sb_append(sb, ch);
+        } else if (ch[0] == quote) break;
+      }
+    } else if (isalpha((unsigned char)*p) || *p == '_' || *p == '$') {
       const char *start = p;
-      while (isalnum((unsigned char)*p) || *p == '_' || *p == '$') p++;
+      while (identifier_byte((unsigned char)*p)) p++;
       size_t n = (size_t)(p - start);
-      char id[128];
-      if (n >= sizeof(id)) n = sizeof(id) - 1;
-      memcpy(id, start, n);
-      id[n] = '\0';
       int is_sig = 0;
       for (int i = 0; i < ctx->n_signals; i++) {
-        if (strcmp(ctx->signals[i], id) == 0) {
+        if (strlen(ctx->signals[i]) == n && strncmp(ctx->signals[i], start, n) == 0) {
           is_sig = 1;
           break;
         }
       }
-      if (is_sig && *p != '(')
-        solid_ir_sb_appendf(sb, "%s()", id);
-      else
-        solid_ir_sb_append(sb, id);
+      /* Accessing a member with the same name as a signal is not a read of
+       * that signal (e.g. user.name). Object keys are similarly literal. */
+      const char *before = start;
+      while (before > expr && isspace((unsigned char)before[-1])) before--;
+      const char *after = p;
+      while (isspace((unsigned char)*after)) after++;
+      if (before > expr && before[-1] == '.') is_sig = 0;
+      if (before > expr && (before[-1] == '{' || before[-1] == ',') && *after == ':')
+        is_sig = 0;
+      for (const char *q = start; q < p; q++) {
+        char ch[2] = {*q, 0};
+        solid_ir_sb_append(sb, ch);
+      }
+      if (is_sig && *after != '(') solid_ir_sb_append(sb, "()");
     } else {
-      char ch[2] = {*p, 0};
+      char ch[2] = {*p++, 0};
       solid_ir_sb_append(sb, ch);
-      p++;
     }
   }
 }

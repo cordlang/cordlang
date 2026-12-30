@@ -6,6 +6,7 @@
 #include "application/ports/fs_port.h"
 #include "domain/interpreter/interp.h"
 #include "domain/ir/ir.h"
+#include "adapters/outbound/text/html_escape.h"
 #include <ctype.h>
 #include <stdarg.h>
 #include <stddef.h>

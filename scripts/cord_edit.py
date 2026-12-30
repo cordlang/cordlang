@@ -11,7 +11,8 @@ import shutil
 import subprocess
 import tempfile
 
-CLI = Path(__file__).resolve().parents[1] / ('cordlang.exe' if os.name == 'nt' else 'cordlang')
+CLI = Path(os.getenv('CORDLANG_TEST_CLI', Path(__file__).resolve().parents[1] /
+                     ('cordlang.exe' if os.name == 'nt' else 'cordlang'))).resolve()
 
 
 def snapshot(root):
@@ -134,7 +135,7 @@ def validate_changes(root, rev, files, updated, apply):
 
 
 def validate(folder):
-    result = subprocess.run([CLI, 'check', '--json'], cwd=folder, capture_output=True, text=True)
+    result = subprocess.run([CLI, 'check', '--json'], cwd=folder, capture_output=True, text=True, encoding="utf8")
     if result.returncode:
         raise ValueError((result.stdout + result.stderr)[:1600])
 
