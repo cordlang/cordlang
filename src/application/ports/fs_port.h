@@ -37,6 +37,9 @@ int fs_path_within(const char *root, const char *path);
 int fs_copy_file(const char *src, const char *dst);
 /* Recursively copy directory tree (creates dst). 0 = ok. */
 int fs_copy_tree(const char *src, const char *dst);
+/* Preflight recursively and copy without replacing any existing file.
+ * Existing directories are allowed; an occupied target file is an error. */
+int fs_copy_tree_new(const char *src, const char *dst);
 
 /*
  * Walk `root` for *.cord files (skips node_modules, .git, dist).

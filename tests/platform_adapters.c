@@ -83,6 +83,20 @@ static void fs_regression(const char *temp) {
   assert(buf && strcmp(buf, "hello") == 0);
   assert(!fs_path_within(source, copied));
   free(buf);
+  char *additional = fs_join(source, "a-new.txt");
+  char *dest_additional = fs_join(dest, "a-new.txt");
+  assert(additional && dest_additional);
+  assert(fs_write_file(additional, "new") == 0);
+  assert(fs_write_file(copied, "keep") == 0);
+  assert(fs_copy_tree_new(source, dest) == -1);
+  assert(!fs_exists(dest_additional));
+  buf = fs_read_file(copied, NULL);
+  assert(buf && strcmp(buf, "keep") == 0);
+  free(buf);
+  assert(remove(copied) == 0);
+  assert(fs_copy_tree_new(source, dest) == 0 && fs_exists(dest_additional));
+  free(additional);
+  free(dest_additional);
 
 #ifndef _WIN32
   char *alias = fs_join(source, "alias");

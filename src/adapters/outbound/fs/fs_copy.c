@@ -8,11 +8,16 @@
 #define _WIN32_WINNT 0x0600
 #endif
 #include <direct.h>
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
 #include <windows.h>
 #define mkdir_one(path) _mkdir(path)
 #else
 #include <dirent.h>
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #define mkdir_one(path) mkdir(path, 0755)
 #endif
 
@@ -26,7 +31,23 @@ static int destination_link(const char *dst) {
 #endif
 }
 
-int fs_copy_file(const char *src, const char *dst) {
+static FILE *open_new_file(const char *path) {
+#ifdef _WIN32
+  int fd = _open(path, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY,
+                 _S_IREAD | _S_IWRITE);
+  if (fd < 0) return NULL;
+  FILE *f = _fdopen(fd, "wb");
+  if (!f) _close(fd);
+#else
+  int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0666);
+  if (fd < 0) return NULL;
+  FILE *f = fdopen(fd, "wb");
+  if (!f) close(fd);
+#endif
+  return f;
+}
+
+static int copy_file(const char *src, const char *dst, int exclusive) {
   if (fs_memory_is_mounted()) return -1;
   if (!src || !dst || destination_link(dst)) return -1;
   size_t len = 0;
@@ -50,7 +71,7 @@ int fs_copy_file(const char *src, const char *dst) {
   }
   free(copy);
 
-  FILE *f = fopen(dst, "wb");
+  FILE *f = exclusive ? open_new_file(dst) : fopen(dst, "wb");
   if (!f) {
     free(data);
     return -1;
@@ -61,12 +82,17 @@ int fs_copy_file(const char *src, const char *dst) {
   return written == len && closed == 0 ? 0 : -1;
 }
 
+int fs_copy_file(const char *src, const char *dst) { return copy_file(src, dst, 0); }
+
+enum { COPY_REPLACE, COPY_PREFLIGHT, COPY_NEW };
+
 #ifdef _WIN32
-static int copy_tree(const char *src, const char *dst) {
+static int copy_tree(const char *src, const char *dst, int mode) {
   if (fs_memory_is_mounted()) return -1;
   if (!src || !dst || destination_link(dst)) return -1;
   if (!fs_is_dir(src)) return -1;
-  if (fs_mkdir_p(dst) != 0) return -1;
+  if (fs_exists(dst) && !fs_is_dir(dst)) return -1;
+  if (mode != COPY_PREFLIGHT && fs_mkdir_p(dst) != 0) return -1;
 
   char *pattern = fs_join(src, "*");
   if (!pattern) return -1;
@@ -92,9 +118,11 @@ static int copy_tree(const char *src, const char *dst) {
     if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
       rc = -1; /* never recursively follow symlinks or junctions */
     } else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-      if (copy_tree(src_child, dst_child) != 0) rc = -1;
+      if (copy_tree(src_child, dst_child, mode) != 0) rc = -1;
     } else {
-      if (fs_copy_file(src_child, dst_child) != 0) rc = -1;
+      if (mode == COPY_PREFLIGHT) {
+        if (fs_exists(dst_child) || destination_link(dst_child)) rc = -1;
+      } else if (copy_file(src_child, dst_child, mode == COPY_NEW) != 0) rc = -1;
     }
     free(src_child);
     free(dst_child);
@@ -106,11 +134,12 @@ static int copy_tree(const char *src, const char *dst) {
   return rc;
 }
 #else
-static int copy_tree(const char *src, const char *dst) {
+static int copy_tree(const char *src, const char *dst, int mode) {
   if (fs_memory_is_mounted()) return -1;
   if (!src || !dst || destination_link(dst)) return -1;
   if (!fs_is_dir(src)) return -1;
-  if (fs_mkdir_p(dst) != 0) return -1;
+  if (fs_exists(dst) && !fs_is_dir(dst)) return -1;
+  if (mode != COPY_PREFLIGHT && fs_mkdir_p(dst) != 0) return -1;
 
   DIR *d = opendir(src);
   if (!d) return -1;
@@ -133,8 +162,12 @@ static int copy_tree(const char *src, const char *dst) {
     if (lstat(src_child, &st) != 0 || S_ISLNK(st.st_mode)) {
       rc = -1;
     } else if (S_ISDIR(st.st_mode)) {
-      if (copy_tree(src_child, dst_child) != 0) rc = -1;
-    } else if (!S_ISREG(st.st_mode) || fs_copy_file(src_child, dst_child) != 0) {
+      if (copy_tree(src_child, dst_child, mode) != 0) rc = -1;
+    } else if (!S_ISREG(st.st_mode)) {
+      rc = -1;
+    } else if (mode == COPY_PREFLIGHT) {
+      if (fs_exists(dst_child) || destination_link(dst_child)) rc = -1;
+    } else if (copy_file(src_child, dst_child, mode == COPY_NEW) != 0) {
       rc = -1;
     }
     free(src_child);
@@ -211,7 +244,7 @@ int fs_path_within(const char *root, const char *path) {
   return contained;
 }
 
-int fs_copy_tree(const char *src, const char *dst) {
+static int copy_tree_checked(const char *src, const char *dst, int exclusive) {
   if (fs_memory_is_mounted() || !src || !dst || !*src || !*dst ||
       !fs_is_dir(src)) return -1;
   char *origin = canonical_existing(src);
@@ -229,9 +262,11 @@ int fs_copy_tree(const char *src, const char *dst) {
     free(ancestor);
     ancestor = parent;
   }
-  int allowed = resolved && !path_inside(origin, resolved);
+  int allowed = resolved && ancestor && fs_is_dir(ancestor) &&
+                !path_inside(origin, resolved);
   free(resolved);
   free(ancestor);
+  if (allowed && exclusive && copy_tree(src, dst, COPY_PREFLIGHT) != 0) allowed = 0;
   if (allowed && fs_mkdir_p(dst) == 0) {
     /* Recheck newly created paths, especially inputs with ".." and aliases. */
     resolved = canonical_existing(dst);
@@ -241,5 +276,13 @@ int fs_copy_tree(const char *src, const char *dst) {
     allowed = 0;
   }
   free(origin);
-  return allowed ? copy_tree(src, dst) : -1;
+  return allowed ? copy_tree(src, dst, exclusive ? COPY_NEW : COPY_REPLACE) : -1;
+}
+
+int fs_copy_tree(const char *src, const char *dst) {
+  return copy_tree_checked(src, dst, 0);
+}
+
+int fs_copy_tree_new(const char *src, const char *dst) {
+  return copy_tree_checked(src, dst, 1);
 }
