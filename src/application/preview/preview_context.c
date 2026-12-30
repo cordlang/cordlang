@@ -111,41 +111,44 @@
 }
 
 
- int preview_ctx_init(PreviewCtx *ctx, const char *dir) {
-  memset(ctx, 0, sizeof(*ctx));
-  snprintf(ctx->root, sizeof(ctx->root), "%s", dir);
+int preview_ctx_reload(PreviewCtx *ctx) {
+  load_meta(ctx);
+  ctx->has_site_css = exists_under(ctx->root, "public/site.css");
+  ctx->has_site_js = exists_under(ctx->root, "public/site.js");
+  ctx->has_favicon = exists_under(ctx->root, "public/favicon.ico");
+  ctx->has_logo_svg = exists_under(ctx->root, "public/logo.svg");
 
-  char *entry_rel = read_entry_from_config(dir);
-  char *entry = fs_join(dir, entry_rel ? entry_rel : "src/app.cord");
-  if (!entry || !fs_exists(entry)) {
-    fprintf(stderr, "Error: entry file not found: %s\n", entry ? entry : "?");
+  char *entry_rel = read_entry_from_config(ctx->root);
+  char *entry = fs_join(ctx->root, entry_rel ? entry_rel : "src/app.cord");
+  char *norm = fs_norm_path(entry_rel ? entry_rel : "src/app.cord");
+  if (!entry || !norm || !fs_exists(entry) || fs_is_dir(entry) ||
+      !fs_path_within(ctx->root, entry) || path_has_dotdot(norm) ||
+      strlen(entry) >= sizeof(ctx->entry_abs) ||
+      strlen(norm) + 1 >= sizeof(ctx->entry_url)) {
+    fprintf(stderr, "Error: invalid or missing project entry: %s\n", entry ? entry : "?");
     free(entry_rel);
     free(entry);
+    free(norm);
     return 1;
   }
   snprintf(ctx->entry_abs, sizeof(ctx->entry_abs), "%s", entry);
-  {
-    char *norm = fs_norm_path(entry_rel ? entry_rel : "src/app.cord");
-    snprintf(ctx->entry_url, sizeof(ctx->entry_url), "/%s",
-             norm ? norm : "src/app.cord");
-    free(norm);
-  }
+  snprintf(ctx->entry_url, sizeof(ctx->entry_url), "/%s", norm);
   free(entry_rel);
   free(entry);
-
-  {
-    char *root_abs = compiler_project_root(ctx->entry_abs);
-    if (root_abs) {
-      snprintf(ctx->root_abs, sizeof(ctx->root_abs), "%s", root_abs);
-      free(root_abs);
-    }
+  free(norm);
+  char *root_abs = compiler_project_root(ctx->entry_abs);
+  if (root_abs) {
+    snprintf(ctx->root_abs, sizeof(ctx->root_abs), "%s", root_abs);
+    free(root_abs);
   }
+  return 0;
+}
 
-  load_meta(ctx);
-  ctx->has_site_css = exists_under(dir, "public/site.css");
-  ctx->has_site_js = exists_under(dir, "public/site.js");
-  ctx->has_favicon = exists_under(dir, "public/favicon.ico");
-  ctx->has_logo_svg = exists_under(dir, "public/logo.svg");
+int preview_ctx_init(PreviewCtx *ctx, const char *dir) {
+  memset(ctx, 0, sizeof(*ctx));
+  if (strlen(dir) >= sizeof(ctx->root)) return 1;
+  snprintf(ctx->root, sizeof(ctx->root), "%s", dir);
+  if (preview_ctx_reload(ctx) != 0) return 1;
   ctx->bust = dev_server_project_stamp(dir);
   compiler_session_enable(1);
   return 0;

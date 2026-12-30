@@ -78,6 +78,7 @@ int preview_handler(const char *method, const char *path, void *userdata,
                     DevResponse *out);
 void on_watch_change(void *userdata, const char *changed_url, int full_reload);
 int preview_ctx_init(PreviewCtx *ctx, const char *dir);
+int preview_ctx_reload(PreviewCtx *ctx);
 void preview_ctx_free(PreviewCtx *ctx);
 
 #endif

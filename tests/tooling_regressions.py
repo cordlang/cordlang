@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """CLI and stdio LSP regressions; works with native Windows or POSIX builds."""
 import json
+import queue
+import re
+import threading
+import time
+import urllib.error
+import urllib.request
 import os
 import subprocess
 import tempfile
@@ -131,3 +137,109 @@ with tempfile.TemporaryDirectory() as temp:
     assert [d.get("code") for d in first_diag] == ["jsx-attr"], first_diag
 
 print("PASS: CLI/LSP tooling regressions")
+
+with tempfile.TemporaryDirectory() as temp:
+    project = Path(temp)
+    write(project / "cordlang.json", '{"entry":"src/app.cord"}')
+    write(project / "src/app.cord", 'use ./Thing\ndef App\n  col\n    p "literal.cord"\n    Thing\n')
+    write(project / "src/Thing.cord", 'def Thing\n  p "thing-marker"\n')
+    # Public files must not replace generated runtime or shell.
+    write(project / "public/index.html", "public collision")
+    cli(project, "build", "esm")
+    out = project / "dist/esm"
+    code = (out / "src/app.js").read_text(encoding="utf8")
+    assert "/src/Thing.js" in code and "literal.cord" in code, code
+    assert "literal.js" not in code
+    assert "public collision" not in (out / "index.html").read_text(encoding="utf8")
+    (out / "index.html").unlink()
+    (out / "index.html").mkdir()
+    cli(project, "build", "esm", success=False)
+    write(project / "src/app.cord", 'def App\n  col className="bad"\n')
+    cli(project, "build", "esm", success=False)
+
+with tempfile.TemporaryDirectory() as temp:
+    project = Path(temp)
+    write(project / "cordlang.json", '{"entry":"src/app.cord"}')
+    write(project / "src/app.cord", 'h1 "body-only-entry"\n')
+    cli(project, "build", "esm")
+    code = (project / "dist/esm/src/app.js").read_text(encoding="utf8")
+    assert 'body-only-entry' in code and 'mount(' in code, code
+    assert "const __cord_root = null" not in code
+
+print("PASS: static ESM export regressions")
+
+with tempfile.TemporaryDirectory() as temp:
+    project = Path(temp) / "site"
+    config = write(project / "cordlang.json", '{"entry":"src/app.cord","title":"initial-title"}')
+    entry = write(project / "src/app.cord", 'foreign\n')  # invalid at server startup
+    write(project / "src/other.cord", 'h1 "new-entry-marker"\n')
+    write(project / "public/foo..txt", "legitimate dot filename")
+    private = write(Path(temp) / "private.cord", 'h1 "private-marker"\n')
+    symlink = project / "src/linked.cord"
+    try:
+        symlink.symlink_to(private)
+        has_symlink = True
+    except OSError:
+        has_symlink = False
+
+    process = subprocess.Popen([CLI, "run", "--no-open"], cwd=project,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    lines = queue.Queue()
+    def read_output():
+        for line in iter(process.stdout.readline, b""):
+            lines.put(line)
+    reader = threading.Thread(target=read_output, daemon=True)
+    reader.start()
+    try:
+        deadline = time.monotonic() + 12
+        base = None
+        log = []
+        while time.monotonic() < deadline and process.poll() is None:
+            try:
+                line = lines.get(timeout=0.2)
+                log.append(line)
+                match = re.search(rb"http://127\.0\.0\.1:[0-9]+", line)
+                if match:
+                    base = match.group().decode("ascii")
+                    break
+            except queue.Empty:
+                pass
+        assert base, (process.poll(), b"".join(log))
+        def get(path):
+            with urllib.request.urlopen(base + path, timeout=4) as response:
+                return response.read().decode("utf8")
+        assert "initial-title" in get("/")
+        assert "showCompileError" in get("/src/app.cord")
+        assert "legitimate dot filename" in get("/foo..txt")
+        if has_symlink:
+            try:
+                get("/src/linked.cord")
+                raise AssertionError("preview served outside-project symlink")
+            except urllib.error.HTTPError as exc:
+                assert exc.code == 404
+        entry.write_text('h1 "fixed-entry"\n', encoding="utf8")
+        assert "fixed-entry" in get("/src/app.cord")
+        write(project / "public/site.css", "body { color: red; }")
+        config.write_text('{"entry":"src/other.cord","title":"updated-title-marker"}', encoding="utf8")
+        deadline = time.monotonic() + 6
+        while time.monotonic() < deadline:
+            shell = get("/")
+            if ("updated-title-marker" in shell and "/src/other.cord" in shell and
+                    "/site.css" in shell):
+                break
+            time.sleep(0.2)
+        else:
+            raise AssertionError("preview kept stale entry/title/site asset metadata: " + shell)
+        code = get("/src/other.cord")
+        assert "new-entry-marker" in code and "mount(" in code, code
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+        reader.join(timeout=1)
+        process.stdout.close()
+
+print("PASS: live preview refresh and startup recovery")
