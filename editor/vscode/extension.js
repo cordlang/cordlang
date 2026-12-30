@@ -3,6 +3,7 @@ const { LanguageClient, TransportKind } = require("vscode-languageclient/node");
 const fs = require("fs");
 const path = require("path");
 const { spawn } = require("child_process");
+const { randomUUID } = require("crypto");
 
 /** @type {LanguageClient | undefined} */
 let client;
@@ -12,6 +13,8 @@ let diagCollection;
 let status;
 /** @type {Map<string, NodeJS.Timeout>} */
 const debounce = new Map();
+const checkRevision = new Map();
+let nextRevision = 0;
 /** @type {string} */
 let cordBin = "cordlang";
 /** @type {boolean} */
@@ -61,25 +64,22 @@ async function resolveCordlangBin(configured) {
 function probeBin(bin) {
   return new Promise((resolve) => {
     const child = spawn(bin, ["--version"], {
-      shell: process.platform === "win32",
+      shell: false,
       windowsHide: true,
     });
     let settled = false;
     const done = (v) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
       resolve(v);
     };
-    child.on("error", () => done(false));
-    child.on("exit", (code) => done(code === 0));
-    setTimeout(() => {
-      try {
-        child.kill();
-      } catch {
-        /* ignore */
-      }
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch { /* ignore */ }
       done(false);
     }, 2500);
+    child.on("error", () => done(false));
+    child.on("close", (code) => done(code === 0));
   });
 }
 
@@ -105,9 +105,9 @@ function diagCheckTarget(doc) {
     const base = path.basename(real);
     /* Unsaved edits: write sibling temp in the same folder (project jail). */
     if (doc.isDirty) {
-      const tmp = path.join(dir, `.~cordlang-diag-${base}`);
+      const tmp = path.join(dir, `.~cordlang-diag-${randomUUID()}-${base}`);
       try {
-        fs.writeFileSync(tmp, doc.getText(), "utf8");
+        fs.writeFileSync(tmp, doc.getText(), { encoding: "utf8", flag: "wx" });
         return { checkPath: tmp, cleanup: tmp };
       } catch {
         return null;
@@ -120,10 +120,10 @@ function diagCheckTarget(doc) {
   if (!folder) return null;
   const tmp = path.join(
     folder.uri.fsPath,
-    `.~cordlang-diag-untitled-${process.pid}.cord`
+    `.~cordlang-diag-untitled-${randomUUID()}.cord`
   );
   try {
-    fs.writeFileSync(tmp, doc.getText(), "utf8");
+    fs.writeFileSync(tmp, doc.getText(), { encoding: "utf8", flag: "wx" });
     return { checkPath: tmp, cleanup: tmp };
   } catch {
     return null;
@@ -134,9 +134,11 @@ function diagCheckTarget(doc) {
  * Run `cordlang check --json` on buffer / file (keeps project-relative paths).
  * @param {vscode.TextDocument} doc
  */
-async function runCheckDiagnostics(doc) {
+async function runCheckDiagnostics(doc, revision) {
   if (!diagCollection) return;
-  if (doc.languageId !== "cordlang") return;
+  if (doc.languageId !== "cordlang" || doc.isClosed || lspReady) return;
+  const key = doc.uri.toString();
+  const version = doc.version;
 
   const target = diagCheckTarget(doc);
   if (!target) return;
@@ -148,42 +150,32 @@ async function runCheckDiagnostics(doc) {
     path.dirname(target.checkPath);
 
   const args = ["check", "--json", target.checkPath];
-  /** @type {string} */
-  let stdout = "";
-  /** @type {string} */
-  let stderr = "";
-
-  await new Promise((resolve) => {
-    const child = spawn(cordBin, args, {
-      cwd,
-      shell: process.platform === "win32",
-      windowsHide: true,
+  const stdoutChunks = [];
+  const stderrChunks = [];
+  try {
+    await new Promise((resolve) => {
+      const child = spawn(cordBin, args, { cwd, shell: false, windowsHide: true });
+      child.stdout.on("data", (d) => stdoutChunks.push(d));
+      child.stderr.on("data", (d) => stderrChunks.push(d));
+      const timer = setTimeout(() => {
+        try { child.kill(); } catch { /* ignore */ }
+      }, 8000);
+      const done = () => { clearTimeout(timer); resolve(undefined); };
+      child.on("error", done);
+      child.on("close", done);
     });
-    child.stdout.on("data", (d) => {
-      stdout += d.toString("utf8");
-    });
-    child.stderr.on("data", (d) => {
-      stderr += d.toString("utf8");
-    });
-    child.on("error", () => resolve(undefined));
-    child.on("exit", () => resolve(undefined));
-    setTimeout(() => {
-      try {
-        child.kill();
-      } catch {
-        /* ignore */
-      }
-      resolve(undefined);
-    }, 8000);
-  });
-
-  if (target.cleanup) {
-    try {
-      fs.unlinkSync(target.cleanup);
-    } catch {
-      /* ignore */
+  } finally {
+    if (target.cleanup) {
+      try { fs.unlinkSync(target.cleanup); } catch { /* ignore */ }
     }
   }
+
+  // A slow check can finish after a newer edit, a close or LSP startup.
+  // Only the latest still-open buffer may publish fallback diagnostics.
+  if (doc.isClosed || lspReady || doc.version !== version ||
+      checkRevision.get(key) !== revision) return;
+  const stdout = Buffer.concat(stdoutChunks).toString("utf8");
+  const stderr = Buffer.concat(stderrChunks).toString("utf8");
 
   /** @type {any[]} */
   let items = [];
@@ -197,40 +189,29 @@ async function runCheckDiagnostics(doc) {
   }
 
   const diags = [];
-  const tmpNorm = target.cleanup
-    ? path.normalize(target.cleanup).toLowerCase()
-    : null;
-  const realNorm =
-    doc.uri.scheme === "file"
-      ? path.normalize(doc.uri.fsPath).toLowerCase()
-      : null;
-
+  const normalize = (p) => {
+    const absolute = path.resolve(cwd, p);
+    return process.platform === "win32" ? absolute.toLowerCase() : absolute;
+  };
+  const tmpNorm = target.cleanup ? normalize(target.cleanup) : null;
+  const realNorm = doc.uri.scheme === "file" ? normalize(doc.uri.fsPath) : null;
   for (const it of items) {
     if (!it || typeof it.message !== "string") continue;
-    /* Only keep diags that belong to this buffer (ignore other project files). */
+    // Do not attach another module's diagnostic to this document, even if
+    // the two files have the same basename or it is the only diagnostic.
     if (it.file) {
-      const f = path.normalize(String(it.file)).toLowerCase();
-      const base = path.basename(f);
-      const mine =
-        (tmpNorm && f === tmpNorm) ||
-        (realNorm && f === realNorm) ||
-        (realNorm && base === path.basename(realNorm).toLowerCase()) ||
-        (tmpNorm && base === path.basename(tmpNorm).toLowerCase()) ||
-        base.startsWith(".~cordlang-diag-");
-      if (!mine && items.length > 1) {
-        /* Multi-file project check may emit other files; skip foreign ones. */
-        const looksOther =
-          !f.includes(".~cordlang-diag-") &&
-          realNorm &&
-          !f.endsWith(path.basename(realNorm).toLowerCase());
-        if (looksOther) continue;
-      }
+      const f = normalize(String(it.file));
+      if (f !== tmpNorm && f !== realNorm) continue;
     }
     const line = Math.max(0, (it.line | 0) - 1);
-    const col = Math.max(0, (it.col | 0) - 1);
+    const byteCol = Math.max(0, (it.col | 0) - 1);
     const safeLine = Math.min(line, Math.max(0, doc.lineCount - 1));
     const lineText = doc.lineAt(safeLine).text;
-    const endCol = Math.min(lineText.length, Math.max(col + 1, col + 8));
+    const lineBytes = Buffer.from(lineText, "utf8");
+    let offset = Math.min(byteCol, lineBytes.length);
+    while (offset > 0 && offset < lineBytes.length && (lineBytes[offset] & 0xc0) === 0x80) offset--;
+    const col = lineBytes.subarray(0, offset).toString("utf8").length;
+    const endCol = Math.min(lineText.length, col + 8);
     const range = new vscode.Range(safeLine, col, safeLine, endCol);
     const d = new vscode.Diagnostic(
       range,
@@ -271,13 +252,15 @@ function scheduleCheck(doc, ms) {
   const conf = vscode.workspace.getConfiguration("cordlang");
   if (conf.get("diagnostics.fallback") === false) return;
   const key = doc.uri.toString();
+  const revision = ++nextRevision;
+  checkRevision.set(key, revision);
   const prev = debounce.get(key);
   if (prev) clearTimeout(prev);
   debounce.set(
     key,
     setTimeout(() => {
       debounce.delete(key);
-      runCheckDiagnostics(doc).catch(() => {});
+      runCheckDiagnostics(doc, revision).catch(() => {});
     }, ms)
   );
 }
@@ -376,6 +359,7 @@ function activate(context) {
       const t = debounce.get(doc.uri.toString());
       if (t) clearTimeout(t);
       debounce.delete(doc.uri.toString());
+      checkRevision.delete(doc.uri.toString());
     })
   );
 
@@ -386,6 +370,7 @@ function deactivate() {
   lspReady = false;
   for (const t of debounce.values()) clearTimeout(t);
   debounce.clear();
+  checkRevision.clear();
   if (!client) return undefined;
   return client.stop();
 }

@@ -28,19 +28,10 @@ CORD_WASM_EXPORT char *cordlang_compile(const char *source, const char *backend)
   backend_register_all();
 
   size_t source_len = strlen(source);
-  CompileResult parsed = compiler_parse_source(source, source_len);
-  if (!parsed.ok || !parsed.ast) {
-    char *json = wasm_build_result_json(0, backend, NULL, NULL,
-                                   parsed.error ? parsed.error : "parse error",
-                                   parsed.error_line, parsed.error_col);
-    compiler_result_free(&parsed);
-    return json;
-  }
-
   DiagList diags;
   diag_list_init(&diags);
-  check_service_run_source("<playground>", source, source_len, &diags);
-  int has_errors = diag_error_count(&diags) > 0;
+  int has_errors = check_service_run_source("<playground>", source, source_len,
+                                            &diags) != 0;
 
   char *code = NULL;
   if (!has_errors) {
@@ -56,7 +47,6 @@ CORD_WASM_EXPORT char *cordlang_compile(const char *source, const char *backend)
                                  &diags, NULL, 0, 0);
   free(code);
   diag_list_free(&diags);
-  compiler_result_free(&parsed);
   return json;
 }
 CORD_WASM_EXPORT char *cordlang_compile_project(const char *entry_path,

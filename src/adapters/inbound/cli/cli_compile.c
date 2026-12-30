@@ -238,11 +238,13 @@ int cli_cmd_compile(int argc, char **argv) {
       return 1;
     }
     if (n_passes > 0) {
-      ir = ir_pass_apply(ir, pass_buf, n_passes);
-      if (!ir) {
+      IrProgram *with_passes = ir_pass_apply(ir, pass_buf, n_passes);
+      if (!with_passes) {
+        ir_free(ir);
         compiler_result_free(&r);
         return 1;
       }
+      ir = with_passes;
     }
     char *dump = ir_dump(ir);
     int rc = dump ? 0 : 1;
