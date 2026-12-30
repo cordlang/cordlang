@@ -2,6 +2,7 @@
 #define CORDLANG_ESM_IR_INTERNAL_H
 #include "adapters/outbound/backends/esm/esm_backend.h"
 #include "adapters/outbound/backends/shared/cord_class.h"
+#include "adapters/outbound/backends/shared/ir_walk.h"
 #include "adapters/outbound/backends/shared/theme_css.h"
 #include "application/ports/compiler_port.h"
 #include "application/ports/fs_port.h"

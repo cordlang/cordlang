@@ -1,5 +1,23 @@
 #include "adapters/outbound/backends/svelte/svelte_backend_internal.h"
 
+static void append_markup_text(StrBuf *sb, const char *value) {
+  const char *p = value ? value : "";
+  for (; *p; p++) {
+    switch (*p) {
+    case '&': svelte_sb_append(sb, "&amp;"); break;
+    case '<': svelte_sb_append(sb, "&lt;"); break;
+    case '>': svelte_sb_append(sb, "&gt;"); break;
+    case '{': svelte_sb_append(sb, "&#123;"); break;
+    case '}': svelte_sb_append(sb, "&#125;"); break;
+    default: {
+      char c[2] = {*p, 0};
+      svelte_sb_append(sb, c);
+      break;
+    }
+    }
+  }
+}
+
 void svelte_emit_interp_expr(StrBuf *sb, const char *expr) {
   if (!expr) {
     svelte_sb_append(sb, "{}");
@@ -24,7 +42,7 @@ void svelte_gen_text_or_interp_ir(StrBuf *sb, IrNode *node, int depth) {
       IrNode *c = node->kids[i];
       if (c->kind == IR_TEXT && c->value) {
         char *plain = interp_plain_text(c->value);
-        if (plain) svelte_sb_append(sb, plain);
+        if (plain) append_markup_text(sb, plain);
         free(plain);
       } else if (c->kind == IR_INTERP && c->value)
         svelte_emit_interp_expr(sb, c->value);
@@ -41,7 +59,7 @@ void svelte_gen_text_or_interp_ir(StrBuf *sb, IrNode *node, int depth) {
         const char *hash = strstr(p, "#{");
         if (!hash) {
           char *plain = interp_plain_text(p);
-          if (plain) svelte_sb_append(sb, plain);
+          if (plain) append_markup_text(sb, plain);
           free(plain);
           break;
         }
@@ -53,13 +71,13 @@ void svelte_gen_text_or_interp_ir(StrBuf *sb, IrNode *node, int depth) {
             if (tmp) {
               memcpy(tmp, p, n);
               tmp[n] = '\0';
-              svelte_sb_append(sb, tmp);
+              append_markup_text(sb, tmp);
               free(tmp);
             }
           }
           const char *end = strchr(hash + 2, '}');
           if (!end) {
-            svelte_sb_append(sb, hash);
+            append_markup_text(sb, hash);
             break;
           }
           size_t n = (size_t)(end - hash + 1);
@@ -67,7 +85,7 @@ void svelte_gen_text_or_interp_ir(StrBuf *sb, IrNode *node, int depth) {
           if (tmp) {
             memcpy(tmp, hash, n);
             tmp[n] = '\0';
-            svelte_sb_append(sb, tmp);
+            append_markup_text(sb, tmp);
             free(tmp);
           }
           p = end + 1;
@@ -79,11 +97,11 @@ void svelte_gen_text_or_interp_ir(StrBuf *sb, IrNode *node, int depth) {
           if (n >= sizeof(tmp)) n = sizeof(tmp) - 1;
           memcpy(tmp, p, n);
           tmp[n] = '\0';
-          svelte_sb_append(sb, tmp);
+          append_markup_text(sb, tmp);
         }
         const char *end = strchr(hash + 2, '}');
         if (!end) {
-          svelte_sb_append(sb, hash);
+          append_markup_text(sb, hash);
           break;
         }
         char expr[256];
@@ -97,7 +115,7 @@ void svelte_gen_text_or_interp_ir(StrBuf *sb, IrNode *node, int depth) {
       svelte_sb_append(sb, "\n");
     } else {
       char *plain = interp_plain_text(node->value);
-      svelte_sb_append(sb, plain ? plain : "");
+      append_markup_text(sb, plain);
       free(plain);
       svelte_sb_append(sb, "\n");
     }
@@ -110,7 +128,7 @@ int svelte_is_markup_child_kind(IrKind k) {
          k == IR_RENDER;
 }
 
-void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
+void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int use_router) {
   for (size_t i = 0; i < node->n_kids; i++) {
     IrNode *child = node->kids[i];
     if (!child || child->kind == IR_ATTR || child->kind == IR_EVENT) continue;
@@ -123,7 +141,7 @@ void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) 
         svelte_sb_appendf(sb, "{#each %s || [] as %s (%s)}\n", list, var, key);
       else
         svelte_sb_appendf(sb, "{#each %s || [] as %s}\n", list, var);
-      svelte_gen_children_ir(sb, child, depth + 1, is_layout);
+      svelte_gen_children_ir(sb, child, depth + 1, use_router);
       svelte_sb_indent(sb, depth);
       svelte_sb_append(sb, "{/each}\n");
     } else if (child->kind == IR_IF) {
@@ -131,11 +149,11 @@ void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) 
       IrNode *otherwise = ir_else_for(node, i);
       svelte_sb_indent(sb, depth);
       svelte_sb_appendf(sb, "{#if %s}\n", cond);
-      svelte_gen_children_ir(sb, child, depth + 1, is_layout);
+      svelte_gen_children_ir(sb, child, depth + 1, use_router);
       if (otherwise) {
         svelte_sb_indent(sb, depth);
         svelte_sb_append(sb, "{:else}\n");
-        svelte_gen_children_ir(sb, otherwise, depth + 1, is_layout);
+        svelte_gen_children_ir(sb, otherwise, depth + 1, use_router);
         i++;
       }
       svelte_sb_indent(sb, depth);
@@ -149,7 +167,7 @@ void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) 
       const char *cond = child->value ? child->value : "true";
       svelte_sb_indent(sb, depth);
       svelte_sb_appendf(sb, "{#if %s}\n", cond);
-      svelte_gen_children_ir(sb, child, depth + 1, is_layout);
+      svelte_gen_children_ir(sb, child, depth + 1, use_router);
       svelte_sb_indent(sb, depth);
       svelte_sb_append(sb, "{/if}\n");
     } else if (irw_hook_is(child, "loading") || irw_hook_is(child, "suspense")) {
@@ -159,7 +177,7 @@ void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) 
         if (ch->kind == IR_ELEMENT && ch->name &&
             strcmp(ch->name, "__fallback__") == 0)
           continue;
-        svelte_gen_node_ir(sb, ch, depth, is_layout);
+        svelte_gen_node_ir(sb, ch, depth, use_router);
       }
     } else if (irw_hook_is(child, "head")) {
       if (child->value) {
@@ -174,10 +192,10 @@ void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) 
       }
     } else if (child->kind == IR_AWAIT || child->kind == IR_SNIPPET ||
                child->kind == IR_RENDER || irw_hook_is(child, "portal")) {
-      svelte_gen_node_ir(sb, child, depth, is_layout);
+      svelte_gen_node_ir(sb, child, depth, use_router);
     } else if (!svelte_is_ir_script_decl(child) && child->kind != IR_COMPONENT &&
                child->kind != IR_LAYOUT && child->kind != IR_ROUTE) {
-      svelte_gen_node_ir(sb, child, depth, is_layout);
+      svelte_gen_node_ir(sb, child, depth, use_router);
     }
   }
 }

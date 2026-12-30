@@ -171,9 +171,9 @@ void react_ir_gen_component_fn_ir(StrBuf *sb, IrNode *def, const char *name,
   for (size_t i = 0; i < def->n_kids; i++) {
     IrNode *c = def->kids[i];
     if (react_ir_is_decl_ir(c)) continue;
-    react_ir_gen_ir_node(sb, c, 3, ctx);
     body_count++;
   }
+  react_ir_gen_ir_children(sb, def, 3, ctx);
   if (body_count == 0) react_ir_sb_append(sb, "      null\n");
   react_ir_sb_append(sb, "    </>\n");
   react_ir_sb_append(sb, "  );\n");

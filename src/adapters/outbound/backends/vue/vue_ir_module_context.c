@@ -19,11 +19,7 @@ char *vue_gen_vue_module_ir(VueProject *proj, VueUnit *u) {
   vue_vue_emit_module_props_ir(u, def, is_layout, &script);
   vue_vue_emit_module_state_ir(def, &script, &needs, provides, n_provides);
 
-  for (size_t i = 0; i < def->n_kids; i++) {
-    IrNode *c = def->kids[i];
-    if (vue_is_ir_script_decl(c)) continue;
-    vue_gen_node_ir(&markup, c, 0, is_layout);
-  }
+  vue_gen_children_ir(&markup, def, 0, proj->n_routes > 0);
 
   StrBuf out;
   vue_sb_init(&out);

@@ -94,6 +94,7 @@ void vue_project_partition_from_ir(VueProject *p, IrNode *root) {
     cord_guess_source_path(u->name, u->dir, u->source_path,
                            sizeof(u->source_path));
     vue_scan_deps_ir(u->ir_def, u);
+    if (u->deps_truncated) p->truncated = 1;
   }
 
   for (int i = 0; i < n_layout; i++) {
@@ -117,6 +118,7 @@ void vue_project_partition_from_ir(VueProject *p, IrNode *root) {
     u->use_slot = 1;
     p->has_router = 1;
     vue_scan_deps_ir(u->ir_def, u);
+    if (u->deps_truncated) p->truncated = 1;
   }
 
   if (p->truncated) {

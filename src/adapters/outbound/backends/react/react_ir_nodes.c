@@ -164,13 +164,9 @@ void react_ir_gen_ir_node(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
         } else {
           char *plain = interp_plain_text(node->value);
           react_ir_sb_append(sb, "{'");
-          if (plain) {
-            for (const char *p = plain; *p; p++) {
-              if (*p == '\'' || *p == '\\') react_ir_sb_append(sb, "\\");
-              char ch[2] = {*p, 0};
-              react_ir_sb_append(sb, ch);
-            }
-          }
+          char *escaped = js_escape_sq_dup(plain);
+          react_ir_sb_append(sb, escaped ? escaped : "");
+          free(escaped);
           react_ir_sb_append(sb, "'}\n");
           free(plain);
         }

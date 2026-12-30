@@ -2,7 +2,7 @@
 
 char *react_ir_gen_unit_module_ir(ReactProject *proj, ReactUnit *u) {
   GenCtx ctx = {0};
-  ctx.use_router = proj->has_router || u->use_link || u->use_outlet;
+  ctx.use_router = proj->has_router || u->use_outlet;
   ctx.in_component = 1;
   ctx.is_layout = (u->kind == RK_LAYOUT);
   ctx.use_children = u->use_children;

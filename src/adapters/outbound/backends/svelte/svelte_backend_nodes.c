@@ -18,14 +18,14 @@ int svelte_is_ir_script_decl(const IrNode *n) {
   return 0;
 }
 
-void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
+void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int use_router) {
   if (!node) return;
   switch (node->kind) {
     case IR_PROJECT:
-      svelte_gen_children_ir(sb, node, depth, is_layout);
+      svelte_gen_children_ir(sb, node, depth, use_router);
       break;
     case IR_ELEMENT:
-      svelte_gen_element_ir(sb, node, depth, is_layout);
+      svelte_gen_element_ir(sb, node, depth, use_router);
       break;
     case IR_SLOT:
       svelte_sb_indent(sb, depth);
@@ -41,7 +41,7 @@ void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
         svelte_sb_indent(sb, depth);
         svelte_sb_appendf(sb, "{#if %s}\n", cond);
         for (size_t i = 0; i < node->n_kids; i++)
-          svelte_gen_node_ir(sb, node->kids[i], depth + 1, is_layout);
+          svelte_gen_node_ir(sb, node->kids[i], depth + 1, use_router);
         svelte_sb_indent(sb, depth);
         svelte_sb_append(sb, "{/if}\n");
       } else if (node->name && (strcmp(node->name, "loading") == 0 ||
@@ -52,7 +52,7 @@ void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
           if (ch->kind == IR_ELEMENT && ch->name &&
               strcmp(ch->name, "__fallback__") == 0)
             continue;
-          svelte_gen_node_ir(sb, ch, depth, is_layout);
+          svelte_gen_node_ir(sb, ch, depth, use_router);
         }
       } else if (node->name && strcmp(node->name, "head") == 0) {
         if (node->value) {
@@ -72,12 +72,12 @@ void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
         for (size_t i = 0; i < node->n_kids; i++) {
           IrNode *ch = node->kids[i];
           if (ch->kind == IR_ATTR || ch->kind == IR_EVENT) continue;
-          svelte_gen_node_ir(sb, ch, depth + 1, is_layout);
+          svelte_gen_node_ir(sb, ch, depth + 1, use_router);
         }
         svelte_sb_indent(sb, depth);
         svelte_sb_append(sb, "</div>\n");
       } else {
-        svelte_gen_children_ir(sb, node, depth, is_layout);
+        svelte_gen_children_ir(sb, node, depth, use_router);
       }
       break;
     case IR_AWAIT: {
@@ -99,7 +99,7 @@ void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       svelte_sb_appendf(sb, "{#await %s}\n", prom);
       if (loading) {
         for (size_t i = 0; i < loading->n_kids; i++)
-          svelte_gen_node_ir(sb, loading->kids[i], depth + 1, is_layout);
+          svelte_gen_node_ir(sb, loading->kids[i], depth + 1, use_router);
       }
       svelte_sb_indent(sb, depth);
       svelte_sb_appendf(sb, "{:then %s}\n", then_n);
@@ -110,13 +110,13 @@ void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
             (strcmp(ch->name, "__loading__") == 0 ||
              strcmp(ch->name, "__error__") == 0))
           continue;
-        svelte_gen_node_ir(sb, ch, depth + 1, is_layout);
+        svelte_gen_node_ir(sb, ch, depth + 1, use_router);
       }
       if (err_block) {
         svelte_sb_indent(sb, depth);
         svelte_sb_appendf(sb, "{:catch %s}\n", catch_n);
         for (size_t i = 0; i < err_block->n_kids; i++)
-          svelte_gen_node_ir(sb, err_block->kids[i], depth + 1, is_layout);
+          svelte_gen_node_ir(sb, err_block->kids[i], depth + 1, use_router);
       }
       svelte_sb_indent(sb, depth);
       svelte_sb_append(sb, "{/await}\n");
@@ -133,7 +133,7 @@ void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       for (size_t i = 0; i < node->n_kids; i++) {
         IrNode *ch = node->kids[i];
         if (ch->kind == IR_ATTR || ch->kind == IR_EVENT) continue;
-        svelte_gen_node_ir(sb, ch, depth + 1, is_layout);
+        svelte_gen_node_ir(sb, ch, depth + 1, use_router);
       }
       svelte_sb_indent(sb, depth);
       svelte_sb_append(sb, "{/snippet}\n");
@@ -160,7 +160,7 @@ void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       break;
     }
     default:
-      svelte_gen_children_ir(sb, node, depth, is_layout);
+      svelte_gen_children_ir(sb, node, depth, use_router);
       break;
   }
 }

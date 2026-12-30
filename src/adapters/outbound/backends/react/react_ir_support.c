@@ -142,7 +142,7 @@ void react_ir_emit_jsx_value(StrBuf *sb, const char *val, int force_expr) {
       return;
     }
   }
-  char *esc = js_escape_dq_dup(val);
+  char *esc = cord_markup_escape_dup(val);
   react_ir_sb_appendf(sb, "\"%s\"", esc ? esc : "");
   free(esc);
 }

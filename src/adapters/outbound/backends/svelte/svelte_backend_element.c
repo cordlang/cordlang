@@ -1,6 +1,6 @@
 #include "adapters/outbound/backends/svelte/svelte_backend_internal.h"
 
-void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
+void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int use_router) {
   const char *tag = node->name ? node->name : "div";
 
   if (strcmp(tag, "slot") == 0 || node->kind == IR_SLOT) {
@@ -10,7 +10,7 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
   }
 
   if (strcmp(tag, "provide") == 0) {
-    svelte_gen_children_ir(sb, node, depth, is_layout);
+    svelte_gen_children_ir(sb, node, depth, use_router);
     return;
   }
 
@@ -53,7 +53,7 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
         return;
       }
       svelte_sb_append(sb, ">\n");
-      svelte_gen_children_ir(sb, node, depth + 1, is_layout);
+      svelte_gen_children_ir(sb, node, depth + 1, use_router);
       svelte_sb_indent(sb, depth);
       svelte_sb_appendf(sb, "</%s>\n", bridge);
       return;
@@ -91,7 +91,7 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       return;
     }
     svelte_sb_append(sb, ">\n");
-    svelte_gen_children_ir(sb, node, depth + 1, is_layout);
+    svelte_gen_children_ir(sb, node, depth + 1, use_router);
     svelte_sb_indent(sb, depth);
     svelte_sb_appendf(sb, "</%s>\n", tag);
     return;
@@ -99,11 +99,12 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
 
   const char *html = irw_html_tag(tag);
   if (!html) {
-    svelte_gen_children_ir(sb, node, depth, is_layout);
+    svelte_gen_children_ir(sb, node, depth, use_router);
     return;
   }
 
-  int self_close = (strcmp(html, "img") == 0 || strcmp(html, "input") == 0);
+  int self_close = irw_is_void_html(html);
+  const char *input_type = cord_input_type(node);
   svelte_sb_indent(sb, depth);
   svelte_sb_appendf(sb, "<%s", html);
 
@@ -113,27 +114,19 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
     char *cls = classes;
     while (*cls == ' ') cls++;
     if (*cls) {
-      char *esc = js_escape_dq_dup(cls);
+      char *esc = cord_markup_escape_dup(cls);
       svelte_sb_appendf(sb, " class=\"%s\"", esc ? esc : "");
       free(esc);
     }
   }
 
-  if (strcmp(tag, "link") == 0) {
-    const char *to = "/";
-    for (size_t i = 0; i < node->n_kids; i++) {
-      IrNode *c = node->kids[i];
-      if (c->kind == IR_ATTR && c->name &&
-          (strcmp(c->name, "to") == 0 || strcmp(c->name, "href") == 0) &&
-          c->value)
-        to = c->value;
-    }
-    if (!url_href_is_safe(to)) to = "/";
-    char *esc = js_escape_dq_dup(to);
-    if (to[0] == '/')
-      svelte_sb_appendf(sb, " href=\"#%s\"", esc ? esc : "/");
-    else
-      svelte_sb_appendf(sb, " href=\"#/%s\"", esc ? esc : "/");
+  if (!strcmp(tag, "link")) {
+    const char *to = ir_attr(node, "to");
+    if (!to) to = ir_attr(node, "href");
+    if (!to || !url_href_is_safe(to)) to = "/";
+    char *esc = cord_markup_escape_dup(to);
+    svelte_sb_appendf(sb, " href=\"%s%s\"", use_router && to[0] == '/' && to[1] != '/' ? "#" : "",
+                      esc ? esc : "/");
     free(esc);
   }
 
@@ -142,7 +135,7 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
     if (c->kind != IR_ATTR || !c->name) continue;
     if (c->name[0] == '_' && c->name[1] == '_') continue;
     if (!strcmp(c->name, "required") || !strcmp(c->name, "disabled") ||
-        !strcmp(c->name, "readonly")) {
+        !strcmp(c->name, "readonly") || !strcmp(c->name, "checked")) {
       if (svelte_attr_is_true(c)) svelte_sb_appendf(sb, " %s", c->name);
       continue;
     }
@@ -177,10 +170,12 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
          strcmp(c->name, "xs") == 0 || strcmp(c->name, "required") == 0 ||
          strcmp(c->name, "disabled") == 0 || strcmp(c->name, "text") == 0 ||
          strcmp(c->name, "email") == 0 || strcmp(c->name, "password") == 0 ||
-         strcmp(c->name, "search") == 0))
+         strcmp(c->name, "search") == 0 || strcmp(c->name, "number") == 0))
       continue;
     if (strcmp(c->name, "bind") == 0 && c->value) {
-      svelte_sb_appendf(sb, " bind:value={%s}", c->value);
+      const char *bind_prop = input_type && !strcmp(input_type, "checkbox") ? "checked" :
+          input_type && !strcmp(input_type, "radio") ? "group" : "value";
+      svelte_sb_appendf(sb, " bind:%s={%s}", bind_prop, c->value);
       {
         int has_name = 0;
         for (size_t j = 0; j < node->n_kids; j++) {
@@ -205,39 +200,24 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       svelte_emit_svelte_directive(sb, c->name, c->value);
       continue;
     }
+    if (!strcmp(c->name, "type") && (!strcmp(tag, "checkbox") || !strcmp(tag, "radio"))) continue;
     if (strcmp(c->name, "src") == 0 || strcmp(c->name, "alt") == 0 ||
         strcmp(c->name, "placeholder") == 0 || strcmp(c->name, "type") == 0 ||
         strcmp(c->name, "name") == 0 || strcmp(c->name, "id") == 0 ||
-        strcmp(c->name, "rows") == 0) {
+        strcmp(c->name, "rows") == 0 || strcmp(c->name, "value") == 0) {
       if (c->value && svelte_looks_like_js_expr(c->value) && strchr(c->value, '.'))
         svelte_sb_appendf(sb, " %s={%s}", c->name, c->value);
       else {
-        char *esc = js_escape_dq_dup(c->value ? c->value : "");
+        char *esc = cord_markup_escape_dup(c->value);
         svelte_sb_appendf(sb, " %s=\"%s\"", c->name, esc ? esc : "");
         free(esc);
       }
     }
   }
 
-  if (strcmp(tag, "checkbox") == 0) svelte_sb_append(sb, " type=\"checkbox\"");
-  if (strcmp(tag, "input") == 0) {
-    int has_type = 0;
-    for (size_t i = 0; i < node->n_kids; i++) {
-      IrNode *c = node->kids[i];
-      if (c->kind == IR_ATTR && c->name && strcmp(c->name, "type") == 0)
-        has_type = 1;
-      if (c->kind == IR_ATTR && c->name && svelte_attr_is_true(c)) {
-        if (strcmp(c->name, "text") == 0 || strcmp(c->name, "email") == 0 ||
-            strcmp(c->name, "password") == 0 ||
-            strcmp(c->name, "search") == 0) {
-          if (!has_type) {
-            svelte_sb_appendf(sb, " type=\"%s\"", c->name);
-            has_type = 1;
-          }
-        }
-      }
-    }
-  }
+  if (input_type && (!ir_attr(node, "type") ||
+                     !strcmp(tag, "checkbox") || !strcmp(tag, "radio")))
+    svelte_sb_appendf(sb, " type=\"%s\"", input_type);
 
   for (size_t i = 0; i < node->n_kids; i++) {
     IrNode *c = node->kids[i];
@@ -286,7 +266,7 @@ void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
     }
   }
 
-  svelte_gen_children_ir(sb, node, depth + 1, is_layout);
+  svelte_gen_children_ir(sb, node, depth + 1, use_router);
   svelte_sb_indent(sb, depth);
   svelte_sb_appendf(sb, "</%s>\n", html);
 }

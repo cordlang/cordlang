@@ -89,6 +89,7 @@ void react_ir_project_partition_from_ir(ReactProject *p, IrProgram *ir) {
     cord_guess_source_path(u->name, u->dir, u->source_path,
                            sizeof(u->source_path));
     react_ir_scan_tree_deps_ir(u->ir_def, u);
+    if (u->deps_truncated) p->truncated = 1;
   }
 
   for (int i = 0; i < n_layout; i++) {
@@ -114,6 +115,7 @@ void react_ir_project_partition_from_ir(ReactProject *p, IrProgram *ir) {
     u->use_outlet = 1;
     p->has_router = 1;
     react_ir_scan_tree_deps_ir(u->ir_def, u);
+    if (u->deps_truncated) p->truncated = 1;
   }
 
   if (p->truncated) {

@@ -118,7 +118,7 @@ typedef struct {
 typedef enum { RK_PAGE = 0, RK_COMPONENT = 1, RK_LAYOUT = 2 } ReactKind;
 
 #define REACT_MAX_UNITS 64
-#define REACT_MAX_USED 24
+#define REACT_MAX_USED (REACT_MAX_UNITS + 32)
 #define REACT_MAX_ROUTES 64
 
 typedef struct {
@@ -159,6 +159,7 @@ typedef struct {
   char action_stubs[8][64];
   int n_action_stubs;
   char used[REACT_MAX_USED][96];
+  int deps_truncated;
   int n_used;
   char ctx_names[16][64];
   int n_ctx;

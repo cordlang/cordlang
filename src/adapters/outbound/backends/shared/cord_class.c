@@ -8,16 +8,18 @@
 #include "adapters/outbound/backends/shared/theme_css.h"
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int cord_looks_like_number(const char *s) {
   if (!s || !*s) return 0;
   const char *p = s;
   if (*p == '-' || *p == '+') p++;
-  int digits = 0;
+  int digits = 0, dot = 0;
   while (*p) {
     if (isdigit((unsigned char)*p)) digits++;
-    else if (*p != '.') return 0;
+    else if (*p == '.' && !dot) dot = 1;
+    else return 0;
     p++;
   }
   return digits > 0;
@@ -106,4 +108,53 @@ const char *cord_html_tag_for(const char *tag) {
   if (strcmp(tag, "motion") == 0 || strcmp(tag, "Motion") == 0) return "CordMotion";
   if (strcmp(tag, "chart") == 0 || strcmp(tag, "Chart") == 0) return "CordChart";
   return tag;
+}
+
+const char *cord_input_type(const IrNode *node) {
+  if (!node || !node->name) return NULL;
+  if (!strcmp(node->name, "checkbox") || !strcmp(node->name, "radio"))
+    return node->name;
+  if (strcmp(node->name, "input")) return NULL;
+  const char *explicit_type = ir_attr(node, "type");
+  if (explicit_type) return explicit_type;
+  static const char *const shorthands[] = {
+      "text", "email", "password", "search", "number", NULL};
+  for (size_t i = 0; i < node->n_kids; i++) {
+    const IrNode *a = node->kids[i];
+    if (!a || a->kind != IR_ATTR || !a->name || !cord_attr_is_true(a->value))
+      continue;
+    for (int j = 0; shorthands[j]; j++)
+      if (!strcmp(a->name, shorthands[j])) return shorthands[j];
+  }
+  return NULL;
+}
+
+char *cord_markup_escape_dup(const char *value) {
+  const char *s = value ? value : "";
+  /* Entities max six bytes and keep literal braces safe in Svelte markup. */
+  size_t len = strlen(s);
+  if (len > ((size_t)-1 - 1) / 6) return NULL;
+  char *copy = malloc(len * 6 + 1);
+  if (!copy) return NULL;
+  char *out = copy;
+  for (; *s; s++) {
+    const char *rep = NULL;
+    switch (*s) {
+    case '&': rep = "&amp;"; break;
+    case '<': rep = "&lt;"; break;
+    case '>': rep = "&gt;"; break;
+    case '"': rep = "&quot;"; break;
+    case '\'': rep = "&#39;"; break;
+    case '{': rep = "&#123;"; break;
+    case '}': rep = "&#125;"; break;
+    default: *out++ = *s; break;
+    }
+    if (rep) {
+      size_t n = strlen(rep);
+      memcpy(out, rep, n);
+      out += n;
+    }
+  }
+  *out = 0;
+  return copy;
 }

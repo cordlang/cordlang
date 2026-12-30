@@ -2,6 +2,7 @@
 #define CORDLANG_SVELTE_BACKEND_INTERNAL_H
 #include "adapters/outbound/backends/svelte/svelte_backend.h"
 #include "adapters/outbound/backends/shared/ir_walk.h"
+#include "adapters/outbound/backends/shared/cord_class.h"
 #include "adapters/outbound/backends/source_maps/source_attr.h"
 #include "adapters/outbound/backends/shared/theme_css.h"
 #include "adapters/outbound/text/html_escape.h"
@@ -83,7 +84,7 @@ typedef struct {
 typedef enum { SK_PAGE = 0, SK_COMPONENT = 1, SK_LAYOUT = 2 } SvelteKind;
 
 #define SV_MAX_UNITS 64
-#define SV_MAX_USED 24
+#define SV_MAX_USED (SV_MAX_UNITS + 32)
 #define SV_MAX_ROUTES 64
 
 typedef struct {
@@ -102,6 +103,7 @@ typedef struct {
   int use_cord_motion;
   int use_cord_chart;
   char used[SV_MAX_USED][96];
+  int deps_truncated;
   int n_used;
 } SvelteUnit;
 
@@ -235,10 +237,10 @@ void svelte_project_partition_from_ir(SvelteProject *p, IrNode *root);
 void svelte_emit_interp_expr(StrBuf *sb, const char *expr);
 void svelte_gen_text_or_interp_ir(StrBuf *sb, IrNode *node, int depth);
 int svelte_is_markup_child_kind(IrKind k);
-void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout);
+void svelte_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int use_router);
 int svelte_is_ir_script_decl(const IrNode *n);
-void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout);
-void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout);
+void svelte_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int use_router);
+void svelte_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int use_router);
 void svelte_sv_collect_binds_ir(IrNode *n, char names[][64], int *count,
                                 int max);
 int svelte_sv_state_exists_ir(IrNode *def, const char *name);

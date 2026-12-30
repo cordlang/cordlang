@@ -1,0 +1,60 @@
+<!-- ===== src/components/App.svelte ===== -->
+<!-- cordlang: source=src/components/App.cord -->
+<script>
+  let checked = $state(false);
+  let choice = $state('a');
+  let n = $state(1);
+  function setChecked(v) { checked = typeof v === 'function' ? v(checked) : v; }
+  function setChoice(v) { choice = typeof v === 'function' ? v(choice) : v; }
+  function setN(v) { n = typeof v === 'function' ? v(n) : v; }
+</script>
+
+{#if n}
+  <p>
+    Visible
+  </p>
+{:else}
+  <p>
+    Hidden
+  </p>
+{/if}
+<div class="flex flex-col">
+  <p>
+    Literal 1 &lt; 2 &amp; #&#123;n&#125;
+  </p>
+  <input bind:checked={checked} name="checked" type="checkbox" />
+  <input bind:group={choice} name="choice" value="a" type="radio" />
+  <input bind:group={choice} name="choice" value="b" type="radio" />
+  <input bind:value={n} name="n" type="number" />
+  <input placeholder="Say &quot;hi&quot; &amp; welcome" readonly type="text" />
+  <img src="/sample.png" alt="Say &quot;hi&quot; &amp; welcome" />
+  <a href="/">
+    Home
+  </a>
+  <a href="https://example.com">
+    External
+  </a>
+  <hr />
+  <br />
+  {#if checked}
+    <p>
+      Checked
+    </p>
+  {:else}
+    <p>
+      Unchecked
+    </p>
+  {/if}
+  <p>
+    Choice:
+    {choice}
+  </p>
+</div>
+
+<!-- ===== src/App.svelte ===== -->
+<!-- cordlang: source=src/app.cord -->
+<script>
+  import App from './components/App.svelte';
+</script>
+
+<App />

@@ -114,8 +114,21 @@ void esm_ir_gen_imports(Sb *sb, EsmCtx *c) {
            "Suspense } from '/@cord/runtime.js';\n");
   for (int i = 0; i < c->n_imports; i++) {
     const char *q = (c->mod && c->mod->import_query) ? c->mod->import_query : "";
+    char url[sizeof(c->imports[i].url)];
+    snprintf(url, sizeof(url), "%s", c->imports[i].url);
+    size_t len = strlen(url);
+    if (c->mod && c->mod->static_build && len >= 5 &&
+        url[len - 5] == '.' && tolower((unsigned char)url[len - 4]) == 'c' &&
+        tolower((unsigned char)url[len - 3]) == 'o' &&
+        tolower((unsigned char)url[len - 2]) == 'r' &&
+        tolower((unsigned char)url[len - 1]) == 'd')
+      memcpy(url + len - 5, ".js", 4);
+    char *escaped_url = js_escape_sq_dup(url);
+    char *escaped_query = js_escape_sq_dup(q);
     esm_ir_sb_addf(sb, "import %s from '%s%s';\n", c->imports[i].export_name,
-            c->imports[i].url, q);
+                   escaped_url ? escaped_url : "", escaped_query ? escaped_query : "");
+    free(escaped_url);
+    free(escaped_query);
   }
   esm_ir_sb_add(sb, "\n");
   for (int i = 0; i < c->n_unresolved; i++) {

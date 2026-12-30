@@ -18,14 +18,14 @@ int vue_is_ir_script_decl(const IrNode *n) {
   return 0;
 }
 
-void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
+void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int use_router) {
   if (!node) return;
   switch (node->kind) {
     case IR_PROJECT:
-      vue_gen_children_ir(sb, node, depth, is_layout);
+      vue_gen_children_ir(sb, node, depth, use_router);
       break;
     case IR_ELEMENT:
-      vue_gen_element_ir(sb, node, depth, is_layout);
+      vue_gen_element_ir(sb, node, depth, use_router);
       break;
     case IR_SLOT:
       vue_sb_indent(sb, depth);
@@ -39,9 +39,11 @@ void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       if (node->name && strcmp(node->name, "empty") == 0) {
         const char *cond = node->value ? node->value : "true";
         vue_sb_indent(sb, depth);
-        vue_sb_appendf(sb, "<template v-if=\"%s\">\n", cond);
+        char *escaped = cord_markup_escape_dup(cond);
+      vue_sb_appendf(sb, "<template v-if=\"%s\">\n", escaped ? escaped : "");
+      free(escaped);
         for (size_t i = 0; i < node->n_kids; i++)
-          vue_gen_node_ir(sb, node->kids[i], depth + 1, is_layout);
+          vue_gen_node_ir(sb, node->kids[i], depth + 1, use_router);
         vue_sb_indent(sb, depth);
         vue_sb_append(sb, "</template>\n");
       } else if (node->name && (strcmp(node->name, "loading") == 0 ||
@@ -52,7 +54,7 @@ void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
           if (ch->kind == IR_ELEMENT && ch->name &&
               strcmp(ch->name, "__fallback__") == 0)
             continue;
-          vue_gen_node_ir(sb, ch, depth, is_layout);
+          vue_gen_node_ir(sb, ch, depth, use_router);
         }
       } else if (node->name && strcmp(node->name, "head") == 0) {
         if (node->value) {
@@ -72,12 +74,12 @@ void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
         for (size_t i = 0; i < node->n_kids; i++) {
           IrNode *ch = node->kids[i];
           if (ch->kind == IR_ATTR || ch->kind == IR_EVENT) continue;
-          vue_gen_node_ir(sb, ch, depth + 1, is_layout);
+          vue_gen_node_ir(sb, ch, depth + 1, use_router);
         }
         vue_sb_indent(sb, depth);
         vue_sb_append(sb, "</div>\n");
       } else {
-        vue_gen_children_ir(sb, node, depth, is_layout);
+        vue_gen_children_ir(sb, node, depth, use_router);
       }
       break;
     case IR_AWAIT: {
@@ -99,7 +101,7 @@ void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       vue_sb_appendf(sb, "<!-- await %s -->\n<template>\n", prom);
       if (loading) {
         for (size_t i = 0; i < loading->n_kids; i++)
-          vue_gen_node_ir(sb, loading->kids[i], depth + 1, is_layout);
+          vue_gen_node_ir(sb, loading->kids[i], depth + 1, use_router);
       }
       vue_sb_indent(sb, depth);
       vue_sb_appendf(sb, "{:then %s}\n", then_n);
@@ -110,13 +112,13 @@ void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
             (strcmp(ch->name, "__loading__") == 0 ||
              strcmp(ch->name, "__error__") == 0))
           continue;
-        vue_gen_node_ir(sb, ch, depth + 1, is_layout);
+        vue_gen_node_ir(sb, ch, depth + 1, use_router);
       }
       if (err_block) {
         vue_sb_indent(sb, depth);
         vue_sb_appendf(sb, "{:catch %s}\n", catch_n);
         for (size_t i = 0; i < err_block->n_kids; i++)
-          vue_gen_node_ir(sb, err_block->kids[i], depth + 1, is_layout);
+          vue_gen_node_ir(sb, err_block->kids[i], depth + 1, use_router);
       }
       vue_sb_indent(sb, depth);
       vue_sb_append(sb, "{/await}\n");
@@ -133,7 +135,7 @@ void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       for (size_t i = 0; i < node->n_kids; i++) {
         IrNode *ch = node->kids[i];
         if (ch->kind == IR_ATTR || ch->kind == IR_EVENT) continue;
-        vue_gen_node_ir(sb, ch, depth + 1, is_layout);
+        vue_gen_node_ir(sb, ch, depth + 1, use_router);
       }
       vue_sb_indent(sb, depth);
       vue_sb_append(sb, "{/snippet}\n");
@@ -160,7 +162,7 @@ void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       break;
     }
     default:
-      vue_gen_children_ir(sb, node, depth, is_layout);
+      vue_gen_children_ir(sb, node, depth, use_router);
       break;
   }
 }

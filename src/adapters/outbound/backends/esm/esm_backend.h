@@ -40,6 +40,8 @@ typedef struct {
    * soft remount can bust the browser module cache for the whole graph.
    */
   const char *import_query;
+  /* Static builds emit .js imports; live preview keeps .cord URLs. */
+  int static_build;
   /* OUT: set to 1 when import/foreign limits truncate the emit. */
   int truncated;
 } EsmModuleCtx;

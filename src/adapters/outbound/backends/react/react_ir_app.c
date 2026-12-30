@@ -139,9 +139,14 @@ char *react_ir_gen_app_module_ir(ReactProject *proj) {
     if (!root) root = &proj->units[0];
     react_ir_sb_appendf(&out, "import %s from './%s/%s';\n", root->name, root->dir,
                root->name);
+    imported[root - proj->units] = 1;
   }
 
-  react_ir_sb_append(&out, "\nexport default function App() {\n");
+  /* An imported component named App is already a module binding. */
+  ReactUnit *app_unit = react_ir_project_find_unit(proj, "App");
+  react_ir_sb_append(&out, app_unit && imported[app_unit - proj->units]
+      ? "\nexport default function () {\n"
+      : "\nexport default function App() {\n");
 
   if (proj->n_routes > 0) {
     react_ir_sb_append(&out, "  return (\n");

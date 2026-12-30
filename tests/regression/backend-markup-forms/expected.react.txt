@@ -1,0 +1,71 @@
+// ===== src/components/App.jsx =====
+/* cordlang: source=src/components/App.cord */
+import { useState } from 'react';
+import { NavLink } from 'react-router-dom';
+
+export default function App({  }) {
+  const [checked, setChecked] = useState(false);
+  const [choice, setChoice] = useState("a");
+  const [n, setN] = useState(1);
+  return (
+    <>
+      {n ? (
+        <>
+          <p>
+            {'Visible'}
+          </p>
+        </>
+      ) : (
+        <>
+          <p>
+            {'Hidden'}
+          </p>
+        </>
+      )}
+      <div className="flex flex-col">
+        <p>
+          {'Literal 1 < 2 & #{n}'}
+        </p>
+        <input checked={checked} onChange={(e) => setChecked(e.target.checked)} name="checked" type="checkbox" />
+        <input checked={choice === "a"} onChange={(e) => setChoice(e.target.value)} name="choice" value="a" type="radio" />
+        <input checked={choice === "b"} onChange={(e) => setChoice(e.target.value)} name="choice" value="b" type="radio" />
+        <input value={n} onChange={(e) => setN(e.target.value)} name="n" type="number" />
+        <input placeholder="Say &quot;hi&quot; &amp; welcome" type="text" readOnly />
+        <img src="/sample.png" alt="Say &quot;hi&quot; &amp; welcome" />
+        <a href="/">
+          {'Home'}
+        </a>
+        <a href="https://example.com">
+          {'External'}
+        </a>
+        <hr />
+        <br />
+        {checked ? (
+          <>
+            <p>
+              {'Checked'}
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              {'Unchecked'}
+            </p>
+          </>
+        )}
+        <p>
+          {'Choice:'}
+          {choice}
+        </p>
+      </div>
+    </>
+  );
+}
+
+// ===== src/App.jsx =====
+/* cordlang: source=src/app.cord */
+import App from './components/App';
+
+export default function () {
+  return <App />;
+}

@@ -51,7 +51,10 @@ char *esm_generate_module(IrProgram *ir, EsmModuleCtx *mod) {
   /* Pick the default export. */
   char default_name[96];
   default_name[0] = '\0';
-  if (mod->kind != ESM_MOD_ENTRY) {
+  int has_routes = 0;
+  for (size_t i = 0; i < root->n_kids; i++)
+    if (root->kids[i] && root->kids[i]->kind == IR_ROUTE) has_routes = 1;
+  if (mod->kind != ESM_MOD_ENTRY || !has_routes) {
     if (mod->export_name) {
       for (size_t i = 0; i < root->n_kids; i++) {
         IrNode *d = root->kids[i];
@@ -71,7 +74,8 @@ char *esm_generate_module(IrProgram *ir, EsmModuleCtx *mod) {
       /* Fall back to the first definition in the file. */
       for (size_t i = 0; i < root->n_kids; i++) {
         IrNode *d = root->kids[i];
-        if (!d || (d->kind != IR_COMPONENT && d->kind != IR_LAYOUT)) continue;
+        if (!d || (d->kind != IR_COMPONENT &&
+                   (mod->kind == ESM_MOD_ENTRY || d->kind != IR_LAYOUT))) continue;
         if (d->kind == IR_LAYOUT)
           esm_ir_layout_export_name_of(d->name ? d->name : "default", default_name,
                                 sizeof(default_name));

@@ -31,22 +31,7 @@ int react_ir_gen_ir_component_element(StrBuf *sb, IrNode *node, int depth,
              strcmp(child->name, "outline") == 0 ||
              strcmp(child->name, "ghost") == 0))
           continue;
-        if (react_ir_attr_is_true(child->value) && !react_ir_is_style_attr_name(child->name) &&
-            strcmp(child->name, "required") != 0 &&
-            strcmp(child->name, "disabled") != 0 &&
-            strcmp(child->name, "readonly") != 0 &&
-            strcmp(child->name, "checked") != 0) {
-          /* boolean prop without value for true style-like already skipped */
-          if (react_ir_looks_like_bool(child->value) || react_ir_attr_is_true(child->value)) {
-            /* bare bool prop */
-            if (child->value && strcmp(child->value, "true") == 0 &&
-                !react_ir_is_style_attr_name(child->name) &&
-                !react_ir_is_style_bool_name(child->name)) {
-              /* pass as boolean attribute for component props that are bools */
-            }
-          }
-        }
-        if (react_ir_attr_is_true(child->value) && !child->value[0]) {
+        if (react_ir_attr_is_true(child->value) && (!child->value || !child->value[0])) {
           react_ir_sb_appendf(sb, " %s", child->name);
         } else if (child->value && strcmp(child->value, "true") == 0 &&
                    !strchr(child->name, '=')) {
@@ -59,7 +44,7 @@ int react_ir_gen_ir_component_element(StrBuf *sb, IrNode *node, int depth,
           react_ir_sb_appendf(sb, " %s=", child->name);
           if (react_ir_is_stringish_prop_name(child->name) && child->value &&
               !interp_has(child->value)) {
-            char *esc = js_escape_dq_dup(child->value);
+            char *esc = cord_markup_escape_dup(child->value);
             react_ir_sb_appendf(sb, "\"%s\"", esc ? esc : "");
             free(esc);
           } else {
@@ -96,7 +81,6 @@ int react_ir_gen_ir_component_element(StrBuf *sb, IrNode *node, int depth,
     react_ir_gen_ir_children(sb, node, depth + 1, ctx);
     react_ir_sb_indent(sb, depth);
     react_ir_sb_appendf(sb, "</%s>\n", tag);
-    return 1;
     return 1;
 }
 
@@ -152,6 +136,7 @@ void react_ir_gen_ir_dom_attributes(StrBuf *sb, IrNode *node, const char *tag,
     if (react_ir_is_style_bool_name(child->name) && react_ir_attr_is_true(child->value)) continue;
     if (strcmp(child->name, "__file__") == 0) continue;
     if (strcmp(child->name, "style") == 0) continue;
+    if (!strcmp(child->name, "type") && (!strcmp(tag, "checkbox") || !strcmp(tag, "radio"))) continue;
 
     /* skip bare bool style-ish and input type bools handled later */
     if (react_ir_attr_is_true(child->value) &&
@@ -199,7 +184,7 @@ void react_ir_gen_ir_dom_attributes(StrBuf *sb, IrNode *node, const char *tag,
     if (strcmp(child->name, "to") == 0) {
       const char *href = child->value ? child->value : "/";
       if (!url_href_is_safe(href)) href = "#";
-      char *esc = js_escape_dq_dup(href);
+      char *esc = cord_markup_escape_dup(href);
       react_ir_sb_appendf(sb, " href=\"%s\"", esc ? esc : "#");
       free(esc);
       continue;
@@ -246,10 +231,15 @@ void react_ir_gen_ir_dom_attributes(StrBuf *sb, IrNode *node, const char *tag,
       } else if (child->value && react_ir_looks_like_number(child->value)) {
         react_ir_sb_appendf(sb, " %s={%s}", an, child->value);
       } else {
-        react_ir_sb_appendf(sb, " %s=\"%s\"", an, child->value ? child->value : "");
+        char *esc = cord_markup_escape_dup(child->value);
+        react_ir_sb_appendf(sb, " %s=\"%s\"", an, esc ? esc : "");
+        free(esc);
       }
     } else if (strcmp(child->name, "bind") == 0 && child->value) {
       const char *bn = child->value;
+      const char *type = cord_input_type(node);
+      int checkbox = type && !strcmp(type, "checkbox");
+      int radio = type && !strcmp(type, "radio");
       char setter[128];
       int has_name = 0;
       for (size_t j = 0; j < node->n_kids; j++) {
@@ -263,15 +253,23 @@ void react_ir_gen_ir_dom_attributes(StrBuf *sb, IrNode *node, const char *tag,
       } else {
         snprintf(setter, sizeof(setter), "set%c%s",
                  (char)toupper((unsigned char)bn[0]), bn + 1);
-        react_ir_sb_appendf(sb, " value={%s}", bn);
-        react_ir_sb_appendf(sb, " onChange={(e) => %s(e.target.value)}", setter);
+        if (radio) {
+          const char *v = ir_attr(node, "value");
+          char *esc = js_escape_dq_dup(v ? v : "on");
+          react_ir_sb_appendf(sb, " checked={%s === \"%s\"}", bn, esc ? esc : "");
+          free(esc);
+        } else {
+          react_ir_sb_appendf(sb, " %s={%s}", checkbox ? "checked" : "value", bn);
+        }
+        react_ir_sb_appendf(sb, " onChange={(e) => %s(e.target.%s)}", setter,
+                            checkbox ? "checked" : "value");
         if (!has_name) react_ir_sb_appendf(sb, " name=\"%s\"", bn);
       }
     } else if (strcmp(child->name, "ref") == 0 && child->value) {
       react_ir_sb_appendf(sb, " ref={%s}", child->value);
     } else if (react_ir_is_dom_a11y_or_data_attr(child->name)) {
       /* a11y / data attrs: string literals (role=group, aria-hidden=true) */
-      char *esc = js_escape_dq_dup(child->value ? child->value : "");
+      char *esc = cord_markup_escape_dup(child->value);
       react_ir_sb_appendf(sb, " %s=\"%s\"", child->name, esc ? esc : "");
       free(esc);
     } else {

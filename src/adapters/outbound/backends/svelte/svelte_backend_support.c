@@ -95,7 +95,9 @@ void svelte_emit_svelte_prop_value(StrBuf *sb, const char *val) {
       return;
     }
   }
-  svelte_sb_appendf(sb, "\"%s\"", val);
+  char *esc = cord_markup_escape_dup(val);
+  svelte_sb_appendf(sb, "\"%s\"", esc ? esc : "");
+  free(esc);
 }
 
 int svelte_is_style_attr(const char *name) {
