@@ -129,14 +129,7 @@ char *react_ir_gen_app_module_ir(ReactProject *proj) {
                  comp);
     }
   } else if (proj->n_units > 0) {
-    ReactUnit *root = NULL;
-    for (int i = 0; i < proj->n_units; i++) {
-      if (proj->units[i].kind == RK_PAGE) {
-        root = &proj->units[i];
-        break;
-      }
-    }
-    if (!root) root = &proj->units[0];
+    ReactUnit *root = proj->entry_unit ? proj->entry_unit : &proj->units[0];
     react_ir_sb_appendf(&out, "import %s from './%s/%s';\n", root->name, root->dir,
                root->name);
     imported[root - proj->units] = 1;
@@ -203,14 +196,7 @@ char *react_ir_gen_app_module_ir(ReactProject *proj) {
     if (proj->n_page_nodes > 1) react_ir_sb_append(&out, "    </>\n");
     react_ir_sb_append(&out, "  );\n");
   } else if (proj->n_units > 0) {
-    ReactUnit *root = NULL;
-    for (int i = 0; i < proj->n_units; i++) {
-      if (proj->units[i].kind == RK_PAGE) {
-        root = &proj->units[i];
-        break;
-      }
-    }
-    if (!root) root = &proj->units[0];
+    ReactUnit *root = proj->entry_unit ? proj->entry_unit : &proj->units[0];
     react_ir_sb_appendf(&out, "  return <%s />;\n", root->name);
   } else {
     react_ir_sb_append(&out, "  return null;\n");

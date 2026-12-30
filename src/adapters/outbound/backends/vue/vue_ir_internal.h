@@ -109,6 +109,7 @@ typedef struct {
 
 typedef struct {
   VueUnit units[VU_MAX_UNITS];
+  VueUnit *entry_unit;
   int n_units;
   IrNode *routes[VU_MAX_ROUTES];
   int n_routes;
@@ -233,7 +234,7 @@ void vue_collect_provides_ir(IrNode *n, ProvideInfo *out, int *count,
                                 int max);
 VueUnit *vue_find_unit(VueProject *p, const char *name);
 void vue_layout_name(const char *orig, char *out, size_t n);
-void vue_project_partition_from_ir(VueProject *p, IrNode *root);
+void vue_project_partition_from_ir(VueProject *p, IrProgram *ir);
 void vue_emit_interp_expr(StrBuf *sb, const char *expr);
 void vue_gen_text_or_interp_ir(StrBuf *sb, IrNode *node, int depth);
 int vue_is_markup_child_kind(IrKind k);

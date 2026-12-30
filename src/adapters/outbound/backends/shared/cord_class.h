@@ -47,6 +47,10 @@ const char *cord_input_type(const IrNode *node);
 /* HTML/JSX/Svelte/Vue quoted attributes are markup, not JS strings. */
 char *cord_markup_escape_dup(const char *value);
 
+/* Prefer an entry-file App/CordApp, then a local Page, then the first local
+ * component; only fall back to imported components without a local one. */
+IrNode *cord_entry_component(IrProgram *ir);
+
 /*
  * Build the full class string for an element node into `classes`
  * (NUL-terminated, may start with a space). base_class may be NULL.

@@ -28,7 +28,7 @@ int vue_emit_modules_from_ir(IrProgram *ir, VueWriteFn write_fn,
   if (!ir || !ir->root) return -1;
   VueProject *proj = calloc(1, sizeof(VueProject));
   if (!proj) return -1;
-  vue_project_partition_from_ir(proj, ir->root);
+  vue_project_partition_from_ir(proj, ir);
   if (proj->truncated) {
     free(proj);
     return -1;
@@ -90,7 +90,7 @@ char *vue_vue_generate_impl_ir(IrProgram *ir) {
   vue_sb_init(&sb);
   VueProject *proj = calloc(1, sizeof(VueProject));
   if (!proj) return strdup("<!-- empty -->\n");
-  vue_project_partition_from_ir(proj, ir->root);
+  vue_project_partition_from_ir(proj, ir);
   if (proj->truncated) {
     free(proj);
     return NULL;

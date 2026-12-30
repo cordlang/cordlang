@@ -119,6 +119,26 @@ with tempfile.TemporaryDirectory() as folder:
     assert "#&#123;n&#125;" in svelte
     assert "Literal 1 &lt; 2 &amp;" in svelte and "Literal 1 &lt; 2 &amp;" in vue
 
+    # A helper defined before App must not become the application's entry.
+    slot = ROOT / "tests/fixtures/component_slot.cord"
+    for target in ("react", "svelte", "vue"):
+        output = run("compile", slot, "--backend", target)
+        assert "import App from './components/App" in output, target
+        assert "<App />" in output, target
+    assert "export default App;" in run("compile", slot, "--backend", "esm")
+    assert '<Card title="Hola">' in run("compile", slot, "--backend", "vue")
+
+    # Imported App/Page helpers should not supersede a local entry component.
+    imported_project = project / "imported"
+    (imported_project / "components").mkdir(parents=True)
+    local_src = imported_project / "main.cord"
+    local_src.write_text('use components/App\ndef Main\n  App\n', encoding="utf8")
+    (imported_project / "components/App.cord").write_text('def App\n  p "Imported"\n', encoding="utf8")
+    for target in ("react", "svelte", "vue"):
+        output = run("compile", local_src, "--backend", target)
+        assert "import Main from './components/Main" in output, target
+    assert "export default Main;" in run("compile", local_src, "--backend", "esm")
+
     # Ensure the static ESM build uses the first component without routes.
     (project / "src").mkdir()
     (project / "cordlang.json").write_text('{"name":"backend-test","entry":"src/app.cord"}')

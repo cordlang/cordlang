@@ -109,6 +109,7 @@ typedef struct {
 
 typedef struct {
   SvelteUnit units[SV_MAX_UNITS];
+  SvelteUnit *entry_unit;
   int n_units;
   IrNode *routes[SV_MAX_ROUTES];
   int n_routes;
@@ -233,7 +234,7 @@ void svelte_collect_provides_ir(IrNode *n, ProvideInfo *out, int *count,
                                 int max);
 SvelteUnit *svelte_find_unit(SvelteProject *p, const char *name);
 void svelte_layout_name(const char *orig, char *out, size_t n);
-void svelte_project_partition_from_ir(SvelteProject *p, IrNode *root);
+void svelte_project_partition_from_ir(SvelteProject *p, IrProgram *ir);
 void svelte_emit_interp_expr(StrBuf *sb, const char *expr);
 void svelte_gen_text_or_interp_ir(StrBuf *sb, IrNode *node, int depth);
 int svelte_is_markup_child_kind(IrKind k);

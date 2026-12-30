@@ -170,6 +170,7 @@ typedef struct {
 
 typedef struct {
   ReactUnit units[REACT_MAX_UNITS];
+  ReactUnit *entry_unit;
   int n_units;
   IrNode *routes[REACT_MAX_ROUTES];
   int n_routes;

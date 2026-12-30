@@ -6,6 +6,7 @@
  */
 #include "adapters/outbound/backends/shared/cord_class.h"
 #include "adapters/outbound/backends/shared/theme_css.h"
+#include "application/ports/fs_port.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -157,4 +158,38 @@ char *cord_markup_escape_dup(const char *value) {
   }
   *out = 0;
   return copy;
+}
+
+static int same_source(const char *a, const char *b) {
+  if (!a || !b) return 1;
+  for (; *a && *b; a++, b++) {
+    char ca = *a == '\\' ? '/' : *a, cb = *b == '\\' ? '/' : *b;
+#ifdef _WIN32
+    ca = (char)tolower((unsigned char)ca);
+    cb = (char)tolower((unsigned char)cb);
+#endif
+    if (ca != cb) return 0;
+  }
+  return *a == *b;
+}
+
+IrNode *cord_entry_component(IrProgram *ir) {
+  if (!ir || !ir->root) return NULL;
+  IrNode *best = NULL;
+  int best_score = 0;
+  char *entry_path = fs_norm_path(ir->entry_file);
+  for (size_t i = 0; i < ir->root->n_kids; i++) {
+    IrNode *d = ir->root->kids[i];
+    if (!d || d->kind != IR_COMPONENT || !d->name) continue;
+    int score = same_source(ir_attr(d, "__file__"), entry_path ? entry_path : ir->entry_file) ? 4 : 1;
+    size_t len = strlen(d->name);
+    if (!strcmp(d->name, "App") || !strcmp(d->name, "CordApp")) score += 2;
+    else if (len >= 4 && !strcmp(d->name + len - 4, "Page")) score += 1;
+    if (score > best_score) {
+      best = d;
+      best_score = score;
+    }
+  }
+  free(entry_path);
+  return best;
 }

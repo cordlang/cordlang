@@ -197,13 +197,7 @@ char *svelte_gen_app_svelte_ir(SvelteProject *proj) {
       svelte_sb_append(&out, "{/if}\n");
     }
   } else if (proj->n_units > 0) {
-    SvelteUnit *root = &proj->units[0];
-    for (int i = 0; i < proj->n_units; i++) {
-      if (proj->units[i].kind == SK_PAGE) {
-        root = &proj->units[i];
-        break;
-      }
-    }
+    SvelteUnit *root = proj->entry_unit ? proj->entry_unit : &proj->units[0];
     free(out.buf);
     svelte_sb_init(&out);
     svelte_sb_append(&out, "<!-- cordlang: source=src/app.cord -->\n");

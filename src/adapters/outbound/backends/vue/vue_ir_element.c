@@ -26,7 +26,12 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int use_router) {
             !(c->name[0] == '_' && c->name[1] == '_')) {
           if (vue_is_style_attr(c->name) && strcmp(c->name, "size") != 0)
             continue;
-          if (c->value && (irw_looks_number(c->value) || irw_looks_bool(c->value) ||
+          if ((!strcmp(c->name, "name") || !strcmp(c->name, "type")) &&
+              c->value && !irw_looks_number(c->value) && !irw_looks_bool(c->value) &&
+              !strchr(c->value, '.')) {
+            vue_sb_appendf(sb, " %s=", c->name);
+            vue_emit_vue_prop_value(sb, c->value);
+          } else if (c->value && (irw_looks_number(c->value) || irw_looks_bool(c->value) ||
               vue_looks_like_js_expr(c->value))) {
             vue_sb_appendf(sb, " :%s=", c->name);
             vue_emit_vue_prop_value(sb, c->value);
@@ -66,7 +71,9 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int use_router) {
       if (c->kind == IR_ATTR && c->name && !vue_is_style_attr(c->name) &&
           !(c->name[0] == '_' && c->name[1] == '_')) {
         if (c->value && (irw_looks_number(c->value) || irw_looks_bool(c->value) ||
-            vue_looks_like_js_expr(c->value))) {
+            (vue_looks_like_js_expr(c->value) &&
+             (strchr(c->value, '.') || islower((unsigned char)c->value[0]) ||
+              c->value[0] == '_')))) {
           vue_sb_appendf(sb, " :%s=", c->name);
           vue_emit_vue_prop_value(sb, c->value);
         } else {

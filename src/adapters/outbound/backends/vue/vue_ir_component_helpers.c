@@ -92,7 +92,7 @@ void vue_props_emit_one(const char *name, const char *deflt, void *ud) {
   if (!name) return;
   vue_props_collect_name(name, deflt, ctx);
   vue_sb_appendf(ctx->script, "  %s: {", name);
-  if (deflt && *deflt) {
+  if (deflt) {
     vue_sb_append(ctx->script, " default: ");
     vue_emit_js_lit(ctx->script, deflt);
   }

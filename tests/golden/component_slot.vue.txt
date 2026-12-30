@@ -2,7 +2,7 @@
 <!-- cordlang: source=src/components/Card.cord -->
 <script setup>
 const { title } = defineProps({
-  title: { },
+  title: { default: '' },
 });
 </script>
 
@@ -22,7 +22,7 @@ const { title } = defineProps({
 </script>
 
 <template>
-<Card :title="Hola">
+<Card title="Hola">
   <p>
     cuerpo
   </p>
@@ -35,9 +35,9 @@ export const router = null;
 <!-- ===== src/App.vue ===== -->
 <!-- cordlang: source=src/app.cord -->
 <script setup>
-import Card from './components/Card.vue';
+import App from './components/App.vue';
 </script>
 
 <template>
-  <Card />
+  <App />
 </template>

@@ -95,13 +95,7 @@ char *vue_gen_app_vue_ir(VueProject *proj) {
 
   /* No routes: root page component */
   if (proj->n_units > 0) {
-    VueUnit *root = &proj->units[0];
-    for (int i = 0; i < proj->n_units; i++) {
-      if (proj->units[i].kind == SK_PAGE) {
-        root = &proj->units[i];
-        break;
-      }
-    }
+    VueUnit *root = proj->entry_unit ? proj->entry_unit : &proj->units[0];
     vue_sb_append(&out, "<!-- cordlang: source=src/app.cord -->\n");
     vue_sb_append(&out, "<script setup>\n");
     vue_sb_appendf(&out, "import %s from './%s/%s.vue';\n", root->name, root->dir,

@@ -32,8 +32,8 @@ export default function App({  }) {
 
 // ===== src/App.jsx =====
 /* cordlang: source=src/app.cord */
-import Card from './components/Card';
+import App from './components/App';
 
-export default function App() {
-  return <Card />;
+export default function () {
+  return <App />;
 }
