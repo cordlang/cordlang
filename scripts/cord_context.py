@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import sys
 
 from cord_edit import CLI, component, snapshot
 
@@ -10,7 +11,7 @@ SCHEMA = Path(__file__).resolve().parents[1]/'docs/schema/semantic.json'
 
 
 def diagnostics(root):
-    p = subprocess.run([CLI,'check','--json'],cwd=root,capture_output=True,text=True)
+    p = subprocess.run([CLI,'check','--json'],cwd=root,capture_output=True,text=True,encoding="utf8")
     if p.returncode not in (0,1):
         raise ValueError('Could not run project diagnostics')
     items = json.loads(p.stdout)
@@ -26,7 +27,7 @@ def context(args):
     if args.revision and args.revision != rev:
         raise ValueError('Stale project revision')
     result = subprocess.run([CLI,'ai','inspect',args.name,'.'],cwd=root,
-                            capture_output=True,text=True,check=True)
+                            capture_output=True,text=True,encoding="utf8",check=True)
     rows = result.stdout.splitlines()
     data = json.loads(SCHEMA.read_text(encoding='utf8'))
     for feature in args.feature:
@@ -74,6 +75,9 @@ if __name__ == '__main__':
     if a.offset < 0 or a.bytes < 1:
         p.error('Invalid page bounds')
     try:
-        print(json.dumps(context(a),ensure_ascii=False,separators=(',',':')))
+        # JSON is a UTF-8 machine-readable interface even when Windows pipes
+        # default to the active legacy code page (e.g. cp1252).
+        payload = json.dumps(context(a),ensure_ascii=False,separators=(',',':'))+'\n'
+        sys.stdout.buffer.write(payload.encode('utf8'))
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as e:
         p.error(str(e))

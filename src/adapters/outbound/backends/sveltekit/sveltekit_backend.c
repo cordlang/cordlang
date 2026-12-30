@@ -17,7 +17,6 @@ typedef struct {
   char *out_root;
   int rc;
   int n_files;
-  char files[128][256];
 } ScaffoldCtx;
 
 static int write_path(const char *dir, const char *rel, const char *content) {
@@ -31,17 +30,15 @@ static int write_path(const char *dir, const char *rel, const char *content) {
 static int scaffold_write_lib(const char *rel_from_src, const char *content,
                               void *userdata) {
   ScaffoldCtx *ctx = (ScaffoldCtx *)userdata;
-  char rel[512];
-  snprintf(rel, sizeof(rel), "src/lib/%s", rel_from_src);
+  char *rel = fs_join("src/lib", rel_from_src);
+  if (!rel) return -1;
   int rc = write_path(ctx->out_root, rel, content);
+  free(rel);
   if (rc != 0) {
     ctx->rc = rc;
     return rc;
   }
-  if (ctx->n_files < 128) {
-    snprintf(ctx->files[ctx->n_files], sizeof(ctx->files[0]), "%s", rel);
-    ctx->n_files++;
-  }
+  ctx->n_files++;
   return 0;
 }
 
@@ -109,7 +106,7 @@ static int write_kit_skeleton(const char *out) {
       "\n"
       "export default defineConfig({\n"
       "  plugins: [sveltekit()],\n"
-      "}\n";
+      "})\n";
 
   const char *app_html =
       "<!DOCTYPE html>\n"
@@ -126,6 +123,9 @@ static int write_kit_skeleton(const char *out) {
       "</html>\n";
 
   const char *layout =
+      "<script>\n"
+      "  import '$lib/theme.css'\n"
+      "</script>\n"
       "<slot />\n";
 
   const char *page =
@@ -149,6 +149,7 @@ static int write_kit_skeleton(const char *out) {
   rc |= write_path(out, "src/app.html", app_html);
   rc |= write_path(out, "src/routes/+layout.svelte", layout);
   rc |= write_path(out, "src/routes/+page.svelte", page);
+  rc |= write_path(out, "src/routes/+page.js", "export const ssr = false\n");
   rc |= write_path(out, ".gitignore", gitignore);
   return rc;
 }
@@ -171,16 +172,26 @@ int sveltekit_scaffold_from_ir(const char *project_dir, IrProgram *ir) {
 
   {
     char *theme_css = theme_css_generate_from_ir(ir);
-    if (theme_css) {
-      rc |= write_path(out, "src/lib/theme.css", theme_css);
-      free(theme_css);
+    rc |= write_path(out, "src/lib/theme.css", theme_css ? theme_css : "");
+    free(theme_css);
+    char *public_src = fs_join(project_dir, "public");
+    char *public_dst = fs_join(out, "static");
+    if (public_src && fs_is_dir(public_src)) {
+      if (!public_dst || fs_copy_tree(public_src, public_dst) != 0) rc = -1;
     }
+    free(public_src);
+    free(public_dst);
     /* SvelteKit serves static/ at site root as /fonts/... */
     char *fonts_dir = fs_join(out, "static/fonts");
     if (fonts_dir) {
       font_cache_install_from_ir(ir, fonts_dir);
       free(fonts_dir);
     }
+  }
+
+  if (rc != 0) {
+    free(out);
+    return -1;
   }
 
   ScaffoldCtx ctx;

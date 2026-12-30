@@ -29,10 +29,18 @@ char *fs_dirname(const char *path);
 char *fs_basename(const char *path);
 /* Normalize separators to / and collapse ./ (malloc). */
 char *fs_norm_path(const char *path);
+/* Resolved existing identity (malloc), including native symlinks / junctions.
+ * Windows returns a UTF-8 NT device path for comparison, not for reopening. */
+char *fs_realpath(const char *path);
+/* Both paths must exist. True for root itself or a descendant. */
+int fs_path_within(const char *root, const char *path);
 /* Copy a single file (creates parent dirs). 0 = ok. */
 int fs_copy_file(const char *src, const char *dst);
 /* Recursively copy directory tree (creates dst). 0 = ok. */
 int fs_copy_tree(const char *src, const char *dst);
+/* Preflight recursively and copy without replacing any existing file.
+ * Existing directories are allowed; an occupied target file is an error. */
+int fs_copy_tree_new(const char *src, const char *dst);
 
 /*
  * Walk `root` for *.cord files (skips node_modules, .git, dist).

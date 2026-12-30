@@ -1,0 +1,38 @@
+<!-- ===== src/components/App.svelte ===== -->
+<!-- cordlang: source=src/components/App.cord -->
+<script>
+  let count = $state(0);
+  function portal(node, target) {
+    const t = target || (typeof document !== 'undefined' ? document.body : null);
+    if (t) t.appendChild(node);
+    return {
+      update(newTarget) {
+        const nt = newTarget || (typeof document !== 'undefined' ? document.body : null);
+        if (nt) nt.appendChild(node);
+      },
+      destroy() { node.remove(); }
+    };
+  }
+  function setCount(v) { count = typeof v === 'function' ? v(count) : v; }
+</script>
+
+<div class="flex flex-col">
+  <input type="text" onkeydown={() => setCount(count + 1)} />
+  <p>
+    Count:
+    {count}
+  </p>
+  <div use:portal={document.body}>
+    <p>
+      Portal content
+    </p>
+  </div>
+</div>
+
+<!-- ===== src/App.svelte ===== -->
+<!-- cordlang: source=src/app.cord -->
+<script>
+  import App from './components/App.svelte';
+</script>
+
+<App />

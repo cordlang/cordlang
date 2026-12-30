@@ -84,9 +84,13 @@ static int ai_print_context(void) {
   return 0;
 }
 static int ai_doctor(int argc, char **argv) {
-  const char *path = ".";
+  const char *path = NULL;
   for (int i = 0; i < argc; i++) {
-    if (argv[i][0] != '-') path = argv[i];
+    if (argv[i][0] != '-' && !path) path = argv[i];
+    else {
+      fprintf(stderr, "Error: unexpected doctor argument: %s\n", argv[i]);
+      return 1;
+    }
   }
   char *entry = cli_resolve_check_entry(path);
   if (!entry) return 1;

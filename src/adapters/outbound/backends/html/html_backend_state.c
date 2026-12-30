@@ -26,7 +26,7 @@ int htmlb_state_has(const char *name) {
 void htmlb_state_add(const char *name, const char *init) {
   if (!name || !*name || htmlb_state_has(name) || g_state_count >= CL_MAX_STATE) return;
   g_state_names[g_state_count] = strdup(name);
-  g_state_inits[g_state_count] = strdup(init && *init ? init : "0");
+  g_state_inits[g_state_count] = strdup(init ? init : "0");
   g_state_count++;
 }
 
@@ -96,43 +96,38 @@ int htmlb_is_safe_js_ident(const char *s) {
 int htmlb_is_safe_js_init(const char *s) {
   if (!s || !*s) return 0;
   if (strcmp(s, "true") == 0 || strcmp(s, "false") == 0 ||
-      strcmp(s, "null") == 0)
-    return 1;
+      strcmp(s, "null") == 0) return 1;
   const char *p = s;
   if (*p == '-' || *p == '+') p++;
   int digits = 0;
-  while (*p) {
-    if (isdigit((unsigned char)*p))
-      digits++;
-    else if (*p != '.')
-      return 0;
+  while (isdigit((unsigned char)*p)) { digits++; p++; }
+  if (*p == '.') {
     p++;
+    while (isdigit((unsigned char)*p)) { digits++; p++; }
   }
-  if (digits > 0) return 1;
-  /* "..." with no unescaped quotes/backslashes beyond simple content */
-  if (s[0] == '"') {
-    size_t n = strlen(s);
-    if (n >= 2 && s[n - 1] == '"') {
-      for (size_t i = 1; i + 1 < n; i++) {
-        if (s[i] == '"' || s[i] == '\\' || s[i] == '\n' || s[i] == '\r')
-          return 0;
-      }
-      return 1;
-    }
-  }
-  return 0;
+  return digits > 0 && *p == '\0';
 }
 
-int htmlb_href_is_safe(const char *href) {
-  if (!href) return 1;
-  while (*href && isspace((unsigned char)*href)) href++;
-  if (!*href) return 1;
-  /* Block javascript:/data:/vbscript: scheme URLs */
-  if (strncasecmp(href, "javascript:", 11) == 0) return 0;
-  if (strncasecmp(href, "data:", 5) == 0) return 0;
-  if (strncasecmp(href, "vbscript:", 9) == 0) return 0;
-  return 1;
+static void emit_init(StrBuf *sb, const char *init) {
+  if (htmlb_is_safe_js_init(init)) {
+    htmlb_sb_append(sb, init);
+    return;
+  }
+  char *quoted = js_escape_dq_dup(init);
+  htmlb_sb_append(sb, "\"");
+  /* Never let an ordinary string close the inline script element. */
+  for (const char *p = quoted ? quoted : ""; *p; p++) {
+    if (*p == '<') htmlb_sb_append(sb, "\\u003c");
+    else {
+      char c[2] = {*p, 0};
+      htmlb_sb_append(sb, c);
+    }
+  }
+  htmlb_sb_append(sb, "\"");
+  free(quoted);
 }
+
+int htmlb_href_is_safe(const char *href) { return url_href_is_safe(href); }
 
 void htmlb_emit_state_runtime_js(StrBuf *sb) {
   if (g_state_count == 0) return;
@@ -141,12 +136,13 @@ void htmlb_emit_state_runtime_js(StrBuf *sb) {
     const char *name = g_state_names[i];
     const char *init = g_state_inits[i] ? g_state_inits[i] : "0";
     if (!htmlb_is_safe_js_ident(name)) continue;
-    if (!htmlb_is_safe_js_init(init)) init = "null";
     char setter[128];
     htmlb_make_setter_name(setter, sizeof(setter), name);
     /* Use var so clEvalExpr/handlers resolve state on the global object.
      * Init comes from the parser (number / true / "string" / expr). */
-    htmlb_sb_appendf(sb, "var %s = %s;\n", name, init);
+    htmlb_sb_appendf(sb, "var %s = ", name);
+    emit_init(sb, init);
+    htmlb_sb_append(sb, ";\n");
     htmlb_sb_appendf(sb,
                "function %s(v){ %s = (typeof v==='function') ? v(%s) : v; "
                "clUpdate(); }\n",

@@ -1,31 +1,20 @@
 #include "application/lsp/lsp_internal.h"
 
-static const char *component_file(Node *def) {
-  if (!def) return NULL;
-  for (size_t i = 0; i < def->children_len; i++) {
-    Node *c = def->children[i];
-    if (c && c->type == NODE_ATTR && c->value &&
-        strcmp(c->value, "__file__") == 0 && c->value2)
-      return c->value2;
-  }
-  return NULL;
-}
-
  void handle_document_symbol(const char *id, const char *msg) {
-  char uri[1024];
-  if (!json_get_str(msg, "uri", uri, sizeof(uri))) {
-    /* nested textDocument.uri */
-    const char *td = strstr(msg, "\"textDocument\"");
-    if (td) json_get_str(td, "uri", uri, sizeof(uri));
-  }
+  char uri[1024] = {0};
+  const char *td = json_params_member(msg, "textDocument");
+  if (td) json_get_str(td, "uri", uri, sizeof(uri));
   LspDoc *d = doc_find(uri);
-  const char *path = d && d->path ? d->path : NULL;
-  if (!path || !fs_exists(path)) {
+  if (d) doc_ensure_text(d);
+  if (!d || !d->text) {
     respond_ok(id, "[]");
     return;
   }
 
-  CompileResult r = compiler_parse_project(path);
+  /* DocumentSymbol describes this document, not the imported project graph.
+   * Parse the current buffer so unsaved and untitled files are represented. */
+  CompileResult r = compiler_parse_source(d->text, strlen(d->text));
+
   if (!r.ok || !r.ast || !r.ast->root) {
     compiler_result_free(&r);
     respond_ok(id, "[]");
@@ -74,7 +63,6 @@ static const char *component_file(Node *def) {
   respond_ok(id, out);
   free(out);
   compiler_result_free(&r);
-  (void)component_file;
 }
 
  void ident_at(const char *text, int line, int character, char *out,
@@ -89,6 +77,7 @@ static const char *component_file(Node *def) {
   }
   if (ln != line) return;
   const char *line_start = p;
+  character = lsp_utf16_to_byte(p, character);
   if (*p == '#' && p[1] != '{') return;
   {
     const char *s = p;
@@ -126,68 +115,47 @@ static const char *component_file(Node *def) {
 }
 
  void handle_definition(const char *id, const char *msg) {
-  char uri[1024];
-  int line = 0, character = 0;
-  const char *td = strstr(msg, "\"textDocument\"");
-  if (td) json_get_str(td, "uri", uri, sizeof(uri));
-  const char *pos = strstr(msg, "\"position\"");
-  if (pos) {
-    json_get_int(pos, "line", &line);
-    json_get_int(pos, "character", &character);
-  }
-  LspDoc *d = doc_find(uri);
   char name[128];
-  ident_at(d ? d->text : NULL, line, character, name, sizeof(name));
-  if (!name[0] || !d || !d->path) {
+  LspDoc *d = NULL;
+  if (!cursor_component(id, msg, name, sizeof(name), &d, 0)) {
     respond_ok(id, "null");
     return;
   }
-
-  CompileResult r = compiler_parse_project(d->path);
-  if (!r.ok || !r.ast || !r.ast->root) {
-    compiler_result_free(&r);
+  const char *extra[MAX_DOCS];
+  int n_extra = lsp_extra_paths(extra, MAX_DOCS);
+  SymbolLocList locs;
+  symbols_collect_refs(d->path, name, 1, lsp_overlay, NULL, extra, n_extra, &locs);
+  if (locs.decl_count != 1) {
+    symbol_loc_list_free(&locs);
     respond_ok(id, "null");
     return;
   }
-  Node *root = r.ast->root;
-  for (size_t i = 0; i < root->children_len; i++) {
-    Node *c = root->children[i];
-    if (!c || c->type != NODE_COMPONENT_DEF || !c->value) continue;
-    if (strcmp(c->value, name) != 0) continue;
-    const char *file = component_file(c);
-    const char *fp = file ? file : d->path;
-    int fline = c->line > 0 ? c->line - 1 : 0;
+  const char *path = locs.decl_path;
+  int line = locs.decl_line > 0 ? locs.decl_line - 1 : 0;
+  int start = 0, end = 0;
+  for (size_t i = 0; i < locs.len; i++) {
+    SymbolLoc *loc = &locs.items[i];
+    if (!loc->is_decl) continue;
+    path = loc->path;
+    line = loc->line - 1;
+    lsp_loc_cols(loc, &start, &end);
+    break;
+  }
+  if (path) {
     char file_uri[1024];
-    char abs[1024];
-    if (fp[0] == '/' || (fp[0] && fp[1] == ':'))
-      snprintf(abs, sizeof(abs), "%s", fp);
-    else {
-      /* relative to project dir of open file */
-      char *dir = strdup(d->path);
-      char *slash = strrchr(dir, '/');
-#ifdef _WIN32
-      if (!slash) slash = strrchr(dir, '\\');
-#endif
-      if (slash) {
-        *slash = '\0';
-        snprintf(abs, sizeof(abs), "%s/%s", dir, fp);
-      } else
-        snprintf(abs, sizeof(abs), "%s", fp);
-      free(dir);
-    }
-    path_to_uri(abs, file_uri, sizeof(file_uri));
+    abs_uri(path, file_uri, sizeof(file_uri));
     char *uri_esc = json_escape_dup(file_uri);
-    char result[2048];
-    snprintf(result, sizeof(result),
-             "{\"uri\":\"%s\",\"range\":{\"start\":{\"line\":%d,\"character\":0},"
-             "\"end\":{\"line\":%d,\"character\":0}}}",
-             uri_esc ? uri_esc : "", fline, fline);
+    size_t need = (uri_esc ? strlen(uri_esc) : 0) + 192;
+    char *result = malloc(need);
+    if (result) {
+      snprintf(result, need,
+               "{\"uri\":\"%s\",\"range\":{\"start\":{\"line\":%d,\"character\":%d},"
+               "\"end\":{\"line\":%d,\"character\":%d}}}",
+               uri_esc ? uri_esc : "", line, start, line, end);
+      respond_ok(id, result);
+      free(result);
+    } else respond_ok(id, "null");
     free(uri_esc);
-    respond_ok(id, result);
-    compiler_result_free(&r);
-    return;
-  }
-  compiler_result_free(&r);
-  respond_ok(id, "null");
+  } else respond_ok(id, "null");
+  symbol_loc_list_free(&locs);
 }
-

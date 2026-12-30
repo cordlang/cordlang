@@ -18,7 +18,7 @@ static int try_static(PreviewCtx *ctx, const char *path, DevResponse *out) {
     char *cand = fs_join(pub, rel);
     free(pub);
     if (cand) {
-      if (fs_exists(cand) && !fs_is_dir(cand)) {
+      if (fs_exists(cand) && !fs_is_dir(cand) && fs_path_within(ctx->root, cand)) {
         int rc = respond_file(cand, path, out);
         free(cand);
         return rc == 0 ? 0 : 1;
@@ -29,7 +29,7 @@ static int try_static(PreviewCtx *ctx, const char *path, DevResponse *out) {
 
   char *cand = fs_join(ctx->root, rel);
   if (cand) {
-    if (fs_exists(cand) && !fs_is_dir(cand)) {
+    if (fs_exists(cand) && !fs_is_dir(cand) && fs_path_within(ctx->root, cand)) {
       int rc = respond_file(cand, path, out);
       free(cand);
       return rc == 0 ? 0 : 1;
@@ -94,6 +94,6 @@ static int ends_with_cord(const char *p) {
   ctx->bust = dev_server_project_stamp(ctx->root);
   cache_clear(ctx);
   (void)changed_url;
-  (void)full_reload;
+  if (full_reload) (void)preview_ctx_reload(ctx);
 }
 

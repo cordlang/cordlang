@@ -45,7 +45,10 @@ void htmlb_gen_ir_element(StrBuf *sb, IrNode *node, int depth) {
           strcmp(attr_name, "name") == 0 || strcmp(attr_name, "value") == 0 ||
           strcmp(attr_name, "id") == 0) {
         htmlb_sb_appendf(sb, " %s=\"", attr_name);
-        htmlb_html_escape_append(sb, child->value ? child->value : "");
+        const char *value = child->value ? child->value : "";
+        if (strcmp(attr_name, "href") == 0 && !url_href_is_safe(value))
+          value = "#";
+        htmlb_html_escape_append(sb, value);
         htmlb_sb_append(sb, "\"");
       }
     }
@@ -66,21 +69,9 @@ void htmlb_gen_ir_element(StrBuf *sb, IrNode *node, int depth) {
         (strcmp(html_tag, "input") == 0 || strcmp(html_tag, "textarea") == 0 ||
          strcmp(html_tag, "select") == 0)) {
       const char *init = htmlb_state_init_for(bind_field);
-      /* strip quotes from string inits for value attr */
+      /* IR initializers already hold unquoted text. */
       htmlb_sb_append(sb, " value=\"");
-      if (init && init[0] == '"') {
-        size_t n = strlen(init);
-        if (n >= 2)
-          for (size_t k = 1; k + 1 < n; k++) {
-            char c[2] = {init[k], 0};
-            if (init[k] == '"')
-              htmlb_sb_append(sb, "&quot;");
-            else
-              htmlb_sb_append(sb, c);
-          }
-      } else {
-        htmlb_html_escape_append(sb, init ? init : "");
-      }
+      htmlb_html_escape_append(sb, init ? init : "");
       htmlb_sb_append(sb, "\"");
       htmlb_sb_append(sb, " data-bind-value=\"");
       htmlb_html_escape_append(sb, bind_field);
@@ -131,11 +122,9 @@ void htmlb_gen_ir_element(StrBuf *sb, IrNode *node, int depth) {
       const char *handler = child->value;
       if (!htmlb_is_safe_js_ident(event)) continue;
       htmlb_sb_appendf(sb, " on%s=\"clPreviewHandler('", event);
-      for (const char *p = handler; *p; p++) {
-        if (*p == '\'' || *p == '\\') htmlb_sb_append(sb, "\\");
-        char c[2] = {*p, 0};
-        if (*p != '\n' && *p != '\r') htmlb_sb_append(sb, c);
-      }
+      char *escaped = js_escape_sq_dup(handler);
+      htmlb_html_escape_append(sb, escaped ? escaped : "");
+      free(escaped);
       htmlb_sb_append(sb, "', event)\"");
     }
   }

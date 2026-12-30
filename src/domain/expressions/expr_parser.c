@@ -81,20 +81,15 @@ static void parse_postfix(EParser *P) {
 }
 static void parse_unary(EParser *P) {
   if (P->failed) return;
-  if (eaccept(P, ET_BANG)) {
-    expr_buf_putc(&P->out, '!');
-    parse_unary(P);
-    return;
-  }
-  if (eaccept(P, ET_MINUS)) {
-    expr_buf_putc(&P->out, '-');
-    parse_unary(P);
-    return;
-  }
-  if (eaccept(P, ET_PLUS)) {
-    expr_buf_putc(&P->out, '+');
-    parse_unary(P);
-    return;
+  char previous = 0;
+  while (P->lex.type == ET_BANG || P->lex.type == ET_MINUS || P->lex.type == ET_PLUS) {
+    char op = P->lex.type == ET_BANG ? '!' :
+              P->lex.type == ET_MINUS ? '-' : '+';
+    expr_lexer_next(&P->lex);
+    /* Spaced unary operators must not become JS ++ or -- mutations. */
+    if (op != '!' && previous == op) expr_buf_putc(&P->out, ' ');
+    expr_buf_putc(&P->out, op);
+    previous = op;
   }
   parse_postfix(P);
 }
@@ -162,18 +157,24 @@ static void parse_or(EParser *P) {
   }
 }
 void expr_parse(EParser *P) {
-  parse_or(P);
   if (P->failed) return;
+  if (P->depth >= 256) {
+    efail(P, "expression nesting too deep");
+    return;
+  }
+  P->depth++;
+  parse_or(P);
+  if (P->failed) goto done;
   if (eaccept(P, ET_QUESTION)) {
     expr_buf_puts(&P->out, " ? ");
     expr_parse(P);
     eexpect(P, ET_COLON, "expected ':' in ternary");
     expr_buf_puts(&P->out, " : ");
     expr_parse(P);
-    return;
-  }
-  if (eaccept(P, ET_EQ)) {
+  } else if (eaccept(P, ET_EQ)) {
     expr_buf_puts(&P->out, " = ");
     expr_parse(P);
   }
+done:
+  P->depth--;
 }

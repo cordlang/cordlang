@@ -17,9 +17,10 @@ static int extract_quoted_attr(const char *msg, char *out, size_t out_sz) {
  void handle_code_action(const char *id, const char *msg) {
   char uri[1024];
   uri[0] = '\0';
-  const char *td = strstr(msg, "\"textDocument\"");
+  const char *td = json_params_member(msg, "textDocument");
   if (td) json_get_str(td, "uri", uri, sizeof(uri));
   LspDoc *d = doc_find(uri);
+  if (d) doc_ensure_text(d);
   if (!d) {
     respond_ok(id, "[]");
     return;
@@ -27,16 +28,7 @@ static int extract_quoted_attr(const char *msg, char *out, size_t out_sz) {
 
   DiagList diags;
   diag_list_init(&diags);
-  const char *label = d->path ? d->path : uri;
-  if (d->text)
-    check_service_run_source(label, d->text, strlen(d->text), &diags);
-  else if (d->path && fs_exists(d->path))
-    check_service_run(d->path, &diags);
-  else {
-    diag_list_free(&diags);
-    respond_ok(id, "[]");
-    return;
-  }
+  lsp_check_document(d, &diags);
 
   char *uri_esc = json_escape_dup(uri);
   size_t cap = 4096;
@@ -66,7 +58,13 @@ static int extract_quoted_attr(const char *msg, char *out, size_t out_sz) {
       if (!extract_quoted_attr(dg->message, attr, sizeof(attr))) continue;
       const char *repl = cord_jsx_attr_replace(attr);
       if (!repl) continue;
-      int end_col = col + (int)strlen(attr);
+      const char *line_text = lsp_line_start(d->text, line);
+      int n = (int)strlen(attr);
+      int begin = col - n; /* lexer column is the exclusive end of the token */
+      if (!line_text || begin < 0 || (size_t)col > strlen(line_text) ||
+          strncmp(line_text + begin, attr, (size_t)n) != 0) continue;
+      int end_col = lsp_byte_to_utf16(line_text, col);
+      col = lsp_byte_to_utf16(line_text, begin);
       char title[128];
       snprintf(title, sizeof(title), "Replace %s with %s", attr, repl);
       char *title_esc = json_escape_dup(title);
@@ -102,7 +100,7 @@ static int extract_quoted_attr(const char *msg, char *out, size_t out_sz) {
         }
       }
       if (!hit) continue;
-      int hit_col = (int)(hit - line_start);
+      int hit_col = lsp_byte_to_utf16(line_start, (int)(hit - line_start));
       char *title_esc = json_escape_dup("Fix interpolation: {x} → #{x}");
       snprintf(item, sizeof(item),
                "%s{\"title\":\"%s\",\"kind\":\"quickfix\","

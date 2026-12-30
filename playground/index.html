@@ -215,17 +215,18 @@ Cordlang <span>Playground</span></h1>
     }
     function highlight(el,text) {
       const fragment = document.createDocumentFragment();
-      for (const part of text.split(/("(?:[^"\\\n]|\\.)*"|\b(?:def|state|props|route|use|layout|if|else|for|computed|fetch|return|export|const|function|import|from|let)\b|\b[A-Z]\w*|\b[0-9]+\b)/g)) {
-        if (!part) continue;
-        if (!/^["A-Z0-9]/.test(part) && /[^a-z]/.test(part)) {
-          fragment.append(part);
-          continue;
-        }
+      const tokens = /("(?:[^"\\\n]|\\.)*"|\b(?:def|state|props|route|use|layout|if|else|for|computed|fetch|return|export|const|function|import|from|let)\b|\b[A-Z]\w*|\b[0-9]+\b)/g;
+      let end = 0;
+      for (const match of text.matchAll(tokens)) {
+        fragment.append(text.slice(end, match.index));
+        const part = match[0];
         const node = document.createElement("span");
         node.className = part.startsWith('"') ? "string" : /^[0-9]/.test(part) ? "number" : /^[A-Z]/.test(part) ? "symbol" : "keyword";
         node.textContent = part;
         fragment.append(node);
+        end = match.index + part.length;
       }
+      fragment.append(text.slice(end));
       el.replaceChildren(fragment);
     }
     function paint() {
@@ -402,8 +403,11 @@ Cordlang <span>Playground</span></h1>
         return;
       }
       const base = path.split("/").pop().replace(/\.cord$/, "") || "File";
+      const safeBase = base.replace(/[^a-zA-Z0-9_]/g, "_");
+      const name = /^[a-zA-Z]/.test(safeBase)
+        ? safeBase[0].toUpperCase() + safeBase.slice(1) : "Component" + safeBase;
       files[path] = path.endsWith(".cord")
-        ? "def " + base + "\n  span \"" + base + "\"\n"
+        ? "def " + name + "\n  span " + JSON.stringify(base) + "\n"
         : "";
       openFile(path);
       scheduleCompile();
@@ -440,7 +444,7 @@ Cordlang <span>Playground</span></h1>
       diagsEl.classList.add("show");
       diagsEl.replaceChildren();
       for (const d of list) {
-        if (d.file) errorFiles.add(d.file);
+        if (d.file && d.level === "error") errorFiles.add(d.file);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "diag" + (d.level === "warning" ? " warn" : "");
@@ -465,6 +469,20 @@ Cordlang <span>Playground</span></h1>
         btn.addEventListener("click", () => {
           if (d.file && Object.prototype.hasOwnProperty.call(files, d.file)) {
             openFile(d.file);
+            const lines = srcEl.value.split("\n");
+            const row = Math.min(lines.length - 1, Math.max(0, (d.line || 1) - 1));
+            const byteCol = Math.max(0, (d.col || 1) - 1);
+            let bytes = 0, col = 0;
+            for (const ch of lines[row]) {
+              const n = new TextEncoder().encode(ch).length;
+              if (bytes + n > byteCol) break;
+              bytes += n;
+              col += ch.length;
+            }
+            const offset = lines.slice(0, row).reduce((n, line) => n + line.length + 1, 0) + col;
+            srcEl.focus();
+            srcEl.setSelectionRange(offset, offset);
+            sync();
           }
         });
         diagsEl.appendChild(btn);
@@ -480,8 +498,10 @@ Cordlang <span>Playground</span></h1>
       status.className = "";
       try {
         const ptr = compileProjectFn(ENTRY, JSON.stringify(files), backend);
-        const json = Module.UTF8ToString(ptr);
-        freeFn(ptr);
+        if (!ptr) throw new Error("Compiler could not allocate its result");
+        let json;
+        try { json = Module.UTF8ToString(ptr); }
+        finally { freeFn(ptr); }
         const result = JSON.parse(json);
         showDiags(result.diagnostics || []);
         if (result.ok) {

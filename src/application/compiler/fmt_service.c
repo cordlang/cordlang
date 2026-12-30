@@ -1,5 +1,6 @@
 #include "application/compiler/fmt_service.h"
 #include "application/ports/fs_port.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,85 +14,56 @@
 
 /* ── text normalize (safe, file-level) ─────────────────── */
 
-/* Convert tabs → 2 spaces, trim trailing WS per line, collapse >2 blank
- * lines to 1, ensure final newline. Caller frees. */
+/* Normalize EOLs and exterior whitespace without truncating long lines or
+ * changing the indentation or contents of string values. The lexer measures
+ * each indentation tab as four spaces. Caller frees. */
 char *fmt_service_normalize(const char *src, size_t src_len) {
-  if (!src) src = "";
-  /* worst case: every tab becomes 2 chars + final \n */
-  size_t cap = src_len * 2 + 4;
-  char *out = malloc(cap);
+  if (!src) {
+    src = "";
+    src_len = 0;
+  }
+  if (src_len > (SIZE_MAX - 4) / 4 || memchr(src, 0, src_len)) return NULL;
+  char *out = malloc(src_len * 4 + 4);
   if (!out) return NULL;
 
-  size_t o = 0;
+  size_t i = 0, o = 0;
   int blank_run = 0;
-  size_t i = 0;
-
-  while (i < src_len || (src_len == 0 && i == 0)) {
-    if (src_len == 0) break;
-
-    /* gather one logical line (without EOL) into linebuf */
-    char linebuf[8192];
-    size_t ll = 0;
+  while (i < src_len) {
+    size_t line_start = o;
+    int leading = 1, escaped = 0;
+    char quote = 0;
     while (i < src_len && src[i] != '\n' && src[i] != '\r') {
       char c = src[i++];
-      if (c == '\t') {
-        if (ll + 2 < sizeof(linebuf)) {
-          linebuf[ll++] = ' ';
-          linebuf[ll++] = ' ';
-        }
-      } else if (c != '\0') {
-        if (ll + 1 < sizeof(linebuf)) linebuf[ll++] = c;
+      if (c == '\t' && !quote) {
+        int spaces = leading ? 4 : 2;
+        while (spaces--) out[o++] = ' ';
+      } else {
+        out[o++] = c;
       }
+      if (quote) {
+        if (escaped) escaped = 0;
+        else if (c == '\\') escaped = 1;
+        else if (c == quote) quote = 0;
+      } else if (c == '"') {
+        quote = c;
+      }
+      if (c != ' ' && c != '\t') leading = 0;
     }
-    /* consume EOL */
     if (i < src_len && src[i] == '\r') i++;
     if (i < src_len && src[i] == '\n') i++;
 
-    /* trim trailing whitespace */
-    while (ll > 0 && (linebuf[ll - 1] == ' ' || linebuf[ll - 1] == '\t'))
-      ll--;
-    linebuf[ll] = '\0';
-
-    int is_blank = (ll == 0);
-    if (is_blank) {
-      blank_run++;
-      if (blank_run > 1) {
-        /* collapse: skip extra blank lines (allow at most one) */
-        if (i >= src_len) break;
-        continue;
-      }
+    /* Do not alter any contents in an unterminated quoted value. */
+    if (!quote)
+      while (o > line_start && (out[o - 1] == ' ' || out[o - 1] == '\t')) o--;
+    if (o == line_start) {
+      if (blank_run++) continue;
     } else {
       blank_run = 0;
     }
-
-    /* ensure capacity */
-    if (o + ll + 2 >= cap) {
-      cap = (o + ll + 2) * 2;
-      char *nbuf = realloc(out, cap);
-      if (!nbuf) {
-        free(out);
-        return NULL;
-      }
-      out = nbuf;
-    }
-    if (ll > 0) {
-      memcpy(out + o, linebuf, ll);
-      o += ll;
-    }
-    out[o++] = '\n';
-
-    if (i >= src_len) break;
-  }
-
-  /* empty file → single newline */
-  if (o == 0) {
     out[o++] = '\n';
   }
-
-  /* strip trailing blank lines beyond the required final newline:
-   * ensure exactly one trailing newline (file ends with \n, no extra blanks) */
+  if (!o) out[o++] = '\n';
   while (o > 1 && out[o - 1] == '\n' && out[o - 2] == '\n') o--;
-
   out[o] = '\0';
   return out;
 }
@@ -111,6 +83,11 @@ static int fmt_one_file(const char *path, int write_in_place, int check_only,
     return 1;
   }
 
+  if (memchr(src, 0, len)) {
+    fprintf(stderr, "Error: NUL byte in source '%s'\n", path);
+    free(src);
+    return 1;
+  }
   char *formatted = fmt_service_normalize(src, len);
   if (!formatted) {
     free(src);
@@ -165,7 +142,8 @@ static int fmt_walk_dir(const char *dir, int write_in_place, int check_only,
   if (h == INVALID_HANDLE_VALUE) return 0;
 
   do {
-    if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0)
+    if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0 ||
+        (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
       continue;
     char *child = fs_join(dir, fd.cFileName);
     if (!child) continue;
@@ -198,7 +176,12 @@ static int fmt_walk_dir(const char *dir, int write_in_place, int check_only,
     char *child = fs_join(dir, ent->d_name);
     if (!child) continue;
 
-    if (fs_is_dir(child)) {
+    struct stat st;
+    if (lstat(child, &st) != 0 || S_ISLNK(st.st_mode)) {
+      free(child);
+      continue;
+    }
+    if (S_ISDIR(st.st_mode)) {
       if (strcmp(ent->d_name, "node_modules") != 0 &&
           strcmp(ent->d_name, "dist") != 0 &&
           strcmp(ent->d_name, ".git") != 0) {
@@ -206,7 +189,7 @@ static int fmt_walk_dir(const char *dir, int write_in_place, int check_only,
             fmt_walk_dir(child, write_in_place, check_only, any_would_change);
         if (sub != 0) rc = sub;
       }
-    } else if (ends_with_cord(ent->d_name)) {
+    } else if (S_ISREG(st.st_mode) && ends_with_cord(ent->d_name)) {
       int changed = 0;
       int fr = fmt_one_file(child, write_in_place, check_only, &changed);
       if (changed && any_would_change) *any_would_change = 1;

@@ -3,17 +3,6 @@
 <script setup>
 const n = ref(0);
 function setN(v) { n.value = v; }
-  function portal(node, target) {
-    const t = target || (typeof document !== 'undefined' ? document.body : null);
-    if (t) t.appendChild(node);
-    return {
-      update(newTarget) {
-        const nt = newTarget || (typeof document !== 'undefined' ? document.body : null);
-        if (nt) nt.appendChild(node);
-      },
-      destroy() { node.remove(); }
-    };
-  }
 </script>
 
 <template>
@@ -48,11 +37,11 @@ function setN(v) { n.value = v; }
       {{ v }}
     </p>
   {/await}
-  <div use:portal={document.body}>
+  <Teleport to="body">
     <p>
       portal
     </p>
-  </div>
+  </Teleport>
 </div>
 </template>
 

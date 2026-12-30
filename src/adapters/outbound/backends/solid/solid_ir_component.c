@@ -135,7 +135,14 @@ void solid_ir_gen_component_fn_ir(StrBuf *sb, IrNode *def, const char *name,
   if (has_children_slot) ctx->use_children = 1;
 
   solid_ir_sb_appendf(sb, "function %s(", name);
-  solid_ir_sb_append(sb, "{ ");
+  if (ctx->is_layout) {
+    solid_ir_sb_append(sb, "__cordLayoutProps");
+    if (ctx->use_forward_ref) solid_ir_sb_append(sb, ", ref");
+    solid_ir_sb_append(sb, ") {\n");
+    if (props_decl && props_decl->n_kids) solid_ir_sb_append(sb, "  const { ");
+  } else {
+    solid_ir_sb_append(sb, "{ ");
+  }
   int prop_n = 0;
   if (props_decl) {
     for (size_t i = 0; i < props_decl->n_kids; i++) {
@@ -149,13 +156,18 @@ void solid_ir_gen_component_fn_ir(StrBuf *sb, IrNode *def, const char *name,
       }
     }
   }
-  if (ctx->use_children || has_children_slot) {
+  if (!ctx->is_layout && (ctx->use_children || has_children_slot)) {
     if (prop_n++) solid_ir_sb_append(sb, ", ");
     solid_ir_sb_append(sb, "children");
   }
-  solid_ir_sb_append(sb, " }");
-  if (ctx->use_forward_ref) solid_ir_sb_append(sb, ", ref");
-  solid_ir_sb_append(sb, ") {\n");
+  if (ctx->is_layout) {
+    if (props_decl && props_decl->n_kids)
+      solid_ir_sb_append(sb, " } = __cordLayoutProps;\n");
+  } else {
+    solid_ir_sb_append(sb, " }");
+    if (ctx->use_forward_ref) solid_ir_sb_append(sb, ", ref");
+    solid_ir_sb_append(sb, ") {\n");
+  }
 
   solid_ir_gen_component_state_hooks_solid(sb, def, ctx);
   solid_ir_gen_component_derived_hooks_solid(sb, def, ctx);

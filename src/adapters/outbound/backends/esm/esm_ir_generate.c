@@ -31,7 +31,6 @@ char *esm_generate_module(IrProgram *ir, EsmModuleCtx *mod) {
   esm_ir_collect_foreigns(&c, root);
 
   /* Component / layout definitions declared in this file. */
-  const char *primary = NULL;
   for (size_t i = 0; i < root->n_kids; i++) {
     IrNode *d = root->kids[i];
     if (!d || (d->kind != IR_COMPONENT && d->kind != IR_LAYOUT)) continue;
@@ -43,15 +42,15 @@ char *esm_generate_module(IrProgram *ir, EsmModuleCtx *mod) {
     else
       snprintf(export_name, sizeof(export_name), "%s", name);
     esm_ir_gen_component(&body, d, export_name, is_layout, &c);
-    if (mod->export_name && strcmp(export_name, mod->export_name) == 0)
-      primary = mod->export_name;
-    if (!primary) primary = NULL;
   }
 
   /* Pick the default export. */
   char default_name[96];
   default_name[0] = '\0';
-  if (mod->kind != ESM_MOD_ENTRY) {
+  int has_routes = 0;
+  for (size_t i = 0; i < root->n_kids; i++)
+    if (root->kids[i] && root->kids[i]->kind == IR_ROUTE) has_routes = 1;
+  if (mod->kind != ESM_MOD_ENTRY || !has_routes) {
     if (mod->export_name) {
       for (size_t i = 0; i < root->n_kids; i++) {
         IrNode *d = root->kids[i];
@@ -67,11 +66,16 @@ char *esm_generate_module(IrProgram *ir, EsmModuleCtx *mod) {
         }
       }
     }
+    if (!default_name[0] && mod->kind == ESM_MOD_ENTRY) {
+      IrNode *entry = cord_entry_component(ir);
+      if (entry) snprintf(default_name, sizeof(default_name), "%s", entry->name);
+    }
     if (!default_name[0]) {
       /* Fall back to the first definition in the file. */
       for (size_t i = 0; i < root->n_kids; i++) {
         IrNode *d = root->kids[i];
-        if (!d || (d->kind != IR_COMPONENT && d->kind != IR_LAYOUT)) continue;
+        if (!d || (d->kind != IR_COMPONENT &&
+                   (mod->kind == ESM_MOD_ENTRY || d->kind != IR_LAYOUT))) continue;
         if (d->kind == IR_LAYOUT)
           esm_ir_layout_export_name_of(d->name ? d->name : "default", default_name,
                                 sizeof(default_name));

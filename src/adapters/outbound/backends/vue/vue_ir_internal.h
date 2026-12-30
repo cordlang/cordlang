@@ -2,6 +2,7 @@
 #define CORDLANG_VUE_IR_INTERNAL_H
 #include "adapters/outbound/backends/vue/vue_backend.h"
 #include "adapters/outbound/backends/shared/ir_walk.h"
+#include "adapters/outbound/backends/shared/cord_class.h"
 #include "adapters/outbound/backends/source_maps/source_attr.h"
 #include "adapters/outbound/backends/shared/theme_css.h"
 #include "adapters/outbound/text/html_escape.h"
@@ -83,7 +84,7 @@ typedef struct {
 typedef enum { SK_PAGE = 0, SK_COMPONENT = 1, SK_LAYOUT = 2 } VueKind;
 
 #define VU_MAX_UNITS 64
-#define VU_MAX_USED 24
+#define VU_MAX_USED (VU_MAX_UNITS + 32)
 #define VU_MAX_ROUTES 64
 
 typedef struct {
@@ -102,11 +103,13 @@ typedef struct {
   int use_cord_motion;
   int use_cord_chart;
   char used[VU_MAX_USED][96];
+  int deps_truncated;
   int n_used;
 } VueUnit;
 
 typedef struct {
   VueUnit units[VU_MAX_UNITS];
+  VueUnit *entry_unit;
   int n_units;
   IrNode *routes[VU_MAX_ROUTES];
   int n_routes;
@@ -231,14 +234,14 @@ void vue_collect_provides_ir(IrNode *n, ProvideInfo *out, int *count,
                                 int max);
 VueUnit *vue_find_unit(VueProject *p, const char *name);
 void vue_layout_name(const char *orig, char *out, size_t n);
-void vue_project_partition_from_ir(VueProject *p, IrNode *root);
+void vue_project_partition_from_ir(VueProject *p, IrProgram *ir);
 void vue_emit_interp_expr(StrBuf *sb, const char *expr);
 void vue_gen_text_or_interp_ir(StrBuf *sb, IrNode *node, int depth);
 int vue_is_markup_child_kind(IrKind k);
-void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout);
+void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int use_router);
 int vue_is_ir_script_decl(const IrNode *n);
-void vue_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int is_layout);
-void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int is_layout);
+void vue_gen_children_ir(StrBuf *sb, IrNode *node, int depth, int use_router);
+void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int use_router);
 void vue_vu_collect_binds_ir(IrNode *n, char names[][64], int *count,
                                 int max);
 int vue_vu_state_exists_ir(IrNode *def, const char *name);

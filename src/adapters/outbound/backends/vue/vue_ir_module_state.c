@@ -104,22 +104,6 @@ void vue_vue_emit_module_state_ir(IrNode *def, StrBuf *script,
     vue_sb_appendf(script, "function %s(v) { %s.value = v; }\n", setter, c->name);
   }
 
-  if (needs->need_portal) {
-    vue_sb_append(script,
-              "  function portal(node, target) {\n"
-              "    const t = target || (typeof document !== 'undefined' ? "
-              "document.body : null);\n"
-              "    if (t) t.appendChild(node);\n"
-              "    return {\n"
-              "      update(newTarget) {\n"
-              "        const nt = newTarget || (typeof document !== 'undefined' "
-              "? document.body : null);\n"
-              "        if (nt) nt.appendChild(node);\n"
-              "      },\n"
-              "      destroy() { node.remove(); }\n"
-              "    };\n"
-              "  }\n");
-  }
 
   for (size_t i = 0; i < def->n_kids; i++) {
     IrNode *c = def->kids[i];

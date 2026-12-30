@@ -64,56 +64,8 @@ Node *parser_parse_render(Parser *p) {
     Token name = parser_advance(p);
     char *nm = parser_token_str(name);
     if (parser_peek(p).type == TOKEN_LPAREN) {
-      /* @render card("Hello") / render card("Hello") */
-      char buf[512];
-      size_t n = 0;
-      size_t nl = nm ? strlen(nm) : 0;
-      if (nm && nl < sizeof(buf)) {
-        memcpy(buf, nm, nl);
-        n = nl;
-      }
       free(nm);
-      int depth = 0;
-      while (parser_peek(p).type != TOKEN_EOF && parser_peek(p).type != TOKEN_NEWLINE) {
-        Token t = parser_advance(p);
-        if (t.type == TOKEN_LPAREN) {
-          depth++;
-          if (n + 1 < sizeof(buf)) buf[n++] = '(';
-        } else if (t.type == TOKEN_RPAREN) {
-          if (n + 1 < sizeof(buf)) buf[n++] = ')';
-          depth--;
-          if (depth <= 0) break;
-        } else if (t.type == TOKEN_COMMA) {
-          if (n + 2 < sizeof(buf)) {
-            buf[n++] = ',';
-            buf[n++] = ' ';
-          }
-        } else if (t.type == TOKEN_STRING) {
-          char *s = parser_token_str(t);
-          if (s) {
-            size_t sl = strlen(s);
-            if (n + sl + 2 < sizeof(buf)) {
-              buf[n++] = '"';
-              memcpy(buf + n, s, sl);
-              n += sl;
-              buf[n++] = '"';
-            }
-            free(s);
-          }
-        } else {
-          char *s = parser_token_str(t);
-          if (s) {
-            size_t sl = strlen(s);
-            if (n + sl < sizeof(buf)) {
-              memcpy(buf + n, s, sl);
-              n += sl;
-            }
-            free(s);
-          }
-        }
-      }
-      buf[n] = '\0';
-      rn->value = strdup(buf);
+      rn->value = parser_capture_call(p, 0);
     } else {
       /* render card title="Hello" — value=name, attrs as props */
       rn->value = nm;

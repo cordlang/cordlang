@@ -1,6 +1,6 @@
 // ===== src/pages/HomePage.jsx =====
 /* cordlang: source=src/pages/HomePage.cord */
-import { Link } from '@solidjs/router';
+import { A } from '@solidjs/router';
 
 export default function HomePage({  }) {
   return (
@@ -12,9 +12,9 @@ export default function HomePage({  }) {
         <p class="text-muted">
           {'Welcome home.'}
         </p>
-        <Link to="/about">
+        <A href="/about">
           {'Go to About'}
-        </Link>
+        </A>
       </div>
     </>
   );
@@ -22,7 +22,7 @@ export default function HomePage({  }) {
 
 // ===== src/pages/AboutPage.jsx =====
 /* cordlang: source=src/pages/AboutPage.cord */
-import { Link } from '@solidjs/router';
+import { A } from '@solidjs/router';
 
 export default function AboutPage({  }) {
   return (
@@ -34,9 +34,9 @@ export default function AboutPage({  }) {
         <p class="text-muted">
           {'About this app.'}
         </p>
-        <Link to="/">
+        <A href="/">
           {'Back home'}
-        </Link>
+        </A>
       </div>
     </>
   );
@@ -44,9 +44,9 @@ export default function AboutPage({  }) {
 
 // ===== src/layouts/DefaultLayout.jsx =====
 /* cordlang: source=src/layouts/default.cord */
-import { Link, Outlet } from '@solidjs/router';
+import { A } from '@solidjs/router';
 
-export default function DefaultLayout({  }) {
+export default function DefaultLayout(__cordLayoutProps) {
   return (
     <>
       <header class="sticky top-0 bg-white shadow-sm">
@@ -56,18 +56,18 @@ export default function DefaultLayout({  }) {
           </h1>
           <nav>
             <div class="flex flex-row gap-16 flex items-center justify-center">
-              <Link to="/">
+              <A href="/">
                 {'Home'}
-              </Link>
-              <Link to="/about">
+              </A>
+              <A href="/about">
                 {'About'}
-              </Link>
+              </A>
             </div>
           </nav>
         </div>
       </header>
       <main class="p-24">
-        <Outlet />
+        {__cordLayoutProps.children}
       </main>
     </>
   );

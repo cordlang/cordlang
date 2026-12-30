@@ -56,6 +56,41 @@ function Get-NormalizedText([string]$text) {
   return $t.TrimEnd("`n")
 }
 
+# Like run_tests.sh, compare only generated code on stdout. Compiler notes
+# and warnings belong to stderr; preserve them separately for failure logs.
+function Invoke-GoldenCompile([string[]]$CommandArgs) {
+  $errorPath = [System.IO.Path]::GetTempFileName()
+  try {
+    $stdout = & $Cordlang @CommandArgs 2> $errorPath
+    $exitCode = $LASTEXITCODE
+    $actualRaw = ($stdout | ForEach-Object { "$_" }) -join "`n"
+    return [PSCustomObject]@{
+      ExitCode = $exitCode
+      Output = (Get-NormalizedText $actualRaw)
+      Diagnostics = (Get-Content -LiteralPath $errorPath -Raw)
+    }
+  } finally {
+    Remove-Item -LiteralPath $errorPath -Force
+  }
+}
+
+function Write-GoldenDifference([string]$actual, [string]$expected) {
+  $aLines = $actual.Split(@("`n"), [System.StringSplitOptions]::None)
+  $eLines = $expected.Split(@("`n"), [System.StringSplitOptions]::None)
+  $max = [Math]::Min($aLines.Length, $eLines.Length)
+  for ($i = 0; $i -lt $max; $i++) {
+    if ($aLines[$i] -ne $eLines[$i]) {
+      Write-Host ("  first diff at line " + ($i + 1) + ":")
+      Write-Host ("    expected: " + $eLines[$i])
+      Write-Host ("    actual:   " + $aLines[$i])
+      break
+    }
+  }
+  if ($aLines.Length -ne $eLines.Length) {
+    Write-Host ("  line counts: expected=" + $eLines.Length + " actual=" + $aLines.Length)
+  }
+}
+
 $failed = 0
 $passed = 0
 $updated = 0
@@ -73,26 +108,15 @@ foreach ($name in $names) {
     $label = $name + " (" + $backend + ")"
 
     $cmdArgs = @("compile", $fixture, "--backend", $backend)
-    $stdout = & $Cordlang @cmdArgs 2>&1
-    $exitCode = $LASTEXITCODE
-
-    if ($exitCode -ne 0) {
-      Write-Host ("FAIL: " + $label + " - compile exit " + $exitCode) -ForegroundColor Red
-      Write-Host $stdout
+    $compiled = Invoke-GoldenCompile $cmdArgs
+    if ($compiled.ExitCode -ne 0) {
+      Write-Host ("FAIL: " + $label + " - compile exit " + $compiled.ExitCode) -ForegroundColor Red
+      Write-Host $compiled.Output
+      Write-Host $compiled.Diagnostics
       $failed = $failed + 1
       continue
     }
-
-    # & may return string or Object[]
-    if ($stdout -is [System.Array]) {
-      $actualRaw = ($stdout | ForEach-Object { "$_" }) -join "`n"
-      if (-not $actualRaw.EndsWith("`n") -and $actualRaw.Length -gt 0) {
-        $actualRaw = $actualRaw + "`n"
-      }
-    } else {
-      $actualRaw = [string]$stdout
-    }
-    $actual = Get-NormalizedText $actualRaw
+    $actual = $compiled.Output
 
     if ($UpdateGoldens -or -not (Test-Path -LiteralPath $goldenPath)) {
       $utf8 = New-Object System.Text.UTF8Encoding $false
@@ -114,20 +138,8 @@ foreach ($name in $names) {
     } else {
       Write-Host ("FAIL: " + $label + " - output differs from golden") -ForegroundColor Red
       Write-Host ("  golden: " + $goldenPath)
-      $aLines = $actual.Split(@("`n"), [System.StringSplitOptions]::None)
-      $eLines = $expected.Split(@("`n"), [System.StringSplitOptions]::None)
-      $max = [Math]::Min($aLines.Length, $eLines.Length)
-      for ($i = 0; $i -lt $max; $i++) {
-        if ($aLines[$i] -ne $eLines[$i]) {
-          Write-Host ("  first diff at line " + ($i + 1) + ":")
-          Write-Host ("    expected: " + $eLines[$i])
-          Write-Host ("    actual:   " + $aLines[$i])
-          break
-        }
-      }
-      if ($aLines.Length -ne $eLines.Length) {
-        Write-Host ("  line counts: expected=" + $eLines.Length + " actual=" + $aLines.Length)
-      }
+      Write-GoldenDifference $actual $expected
+      if ($compiled.Diagnostics) { Write-Host $compiled.Diagnostics }
       $failed = $failed + 1
     }
   }
@@ -146,19 +158,15 @@ foreach ($pair in $extraGoldens) {
     continue
   }
   $cmdArgs = @("compile", $fixture, "--backend", $backend)
-  $stdout = & $Cordlang @cmdArgs 2>&1
-  $exitCode = $LASTEXITCODE
-  if ($exitCode -ne 0) {
-    Write-Host ("FAIL: " + $label + " - compile exit " + $exitCode) -ForegroundColor Red
+  $compiled = Invoke-GoldenCompile $cmdArgs
+  if ($compiled.ExitCode -ne 0) {
+    Write-Host ("FAIL: " + $label + " - compile exit " + $compiled.ExitCode) -ForegroundColor Red
+    Write-Host $compiled.Output
+    Write-Host $compiled.Diagnostics
     $failed = $failed + 1
     continue
   }
-  if ($stdout -is [System.Array]) {
-    $actualRaw = ($stdout | ForEach-Object { "$_" }) -join "`n"
-  } else {
-    $actualRaw = [string]$stdout
-  }
-  $actual = Get-NormalizedText $actualRaw
+  $actual = $compiled.Output
   if ($UpdateGoldens -or -not (Test-Path -LiteralPath $goldenPath)) {
     $utf8 = New-Object System.Text.UTF8Encoding $false
     [System.IO.File]::WriteAllText($goldenPath, $actual, $utf8)
@@ -177,6 +185,8 @@ foreach ($pair in $extraGoldens) {
     $passed = $passed + 1
   } else {
     Write-Host ("FAIL: " + $label + " - output differs from golden") -ForegroundColor Red
+    Write-GoldenDifference $actual $expected
+    if ($compiled.Diagnostics) { Write-Host $compiled.Diagnostics }
     $failed = $failed + 1
   }
 }
@@ -244,22 +254,15 @@ if (Test-Path -LiteralPath $RegRoot) {
           }
         }
       }
-      $stdout = & $Cordlang @($cmdArgs.ToArray()) 2>&1
-      $exitCode = $LASTEXITCODE
-      if ($exitCode -ne 0) {
-        Write-Host ("FAIL: " + $label + " - compile exit " + $exitCode) -ForegroundColor Red
+      $compiled = Invoke-GoldenCompile ($cmdArgs.ToArray())
+      if ($compiled.ExitCode -ne 0) {
+        Write-Host ("FAIL: " + $label + " - compile exit " + $compiled.ExitCode) -ForegroundColor Red
+        Write-Host $compiled.Output
+        Write-Host $compiled.Diagnostics
         $script:failed = $script:failed + 1
         return
       }
-      if ($stdout -is [System.Array]) {
-        $actualRaw = ($stdout | ForEach-Object { "$_" }) -join "`n"
-        if (-not $actualRaw.EndsWith("`n") -and $actualRaw.Length -gt 0) {
-          $actualRaw = $actualRaw + "`n"
-        }
-      } else {
-        $actualRaw = [string]$stdout
-      }
-      $actual = Get-NormalizedText $actualRaw
+      $actual = $compiled.Output
 
       if ($UpdateGoldens) {
         $utf8 = New-Object System.Text.UTF8Encoding $false
@@ -277,6 +280,8 @@ if (Test-Path -LiteralPath $RegRoot) {
       } else {
         Write-Host ("FAIL: " + $label + " - output differs from expected") -ForegroundColor Red
         Write-Host ("  expected: " + $expectedPath)
+        Write-GoldenDifference $actual $expected
+        if ($compiled.Diagnostics) { Write-Host $compiled.Diagnostics }
         $script:failed = $script:failed + 1
       }
     }

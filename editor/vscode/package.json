@@ -9,13 +9,16 @@
   "categories": ["Programming Languages"],
   "main": "./extension.js",
   "activationEvents": ["onLanguage:cordlang"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false }
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/cordlang/cordlang.git",
     "directory": "editor/vscode"
   },
   "scripts": {
-    "check": "node --check extension.js && node scripts/check.mjs",
+    "check": "node --check extension.js && node scripts/check.mjs && node scripts/fallback.test.mjs",
     "package": "vsce package --no-update-package-json"
   },
   "contributes": {

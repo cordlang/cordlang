@@ -12,6 +12,13 @@ void esm_ir_gen_props_object(Sb *sb, IrNode *node, const char *tag,
     wrote = 1;
   }
 
+  const char *input_type = !is_component && dom_tag && !strcmp(dom_tag, "input")
+      ? cord_input_type(node) : NULL;
+  if (input_type && (!strcmp(tag, "checkbox") || !strcmp(tag, "radio"))) {
+    if (wrote) esm_ir_sb_add(sb, ",");
+    esm_ir_sb_addf(sb, " type: '%s'", input_type);
+    wrote = 1;
+  }
   for (size_t i = 0; i < node->n_kids; i++) {
     IrNode *a = node->kids[i];
     if (!a || a->kind != IR_ATTR || !a->name) continue;
@@ -20,6 +27,8 @@ void esm_ir_gen_props_object(Sb *sb, IrNode *node, const char *tag,
 
     if (strcmp(k, "__file__") == 0 || strcmp(k, "style") == 0) continue;
     if (strcmp(k, "key") == 0) continue; /* emitted by the `for` wrapper */
+    if (!strcmp(k, "type") && !is_component &&
+        (!strcmp(tag, "checkbox") || !strcmp(tag, "radio"))) continue;
 
     if (is_component && !strcmp(k, "variant") && v) {
       if (wrote) esm_ir_sb_add(sb, ",");
@@ -66,7 +75,8 @@ void esm_ir_gen_props_object(Sb *sb, IrNode *node, const char *tag,
         continue;
       }
       /* input type shorthands: `input text` → type=text */
-      if (dom_tag && strcmp(dom_tag, "input") == 0 &&
+      if (dom_tag && strcmp(dom_tag, "input") == 0 && !ir_attr(node, "type") &&
+          input_type && !strcmp(input_type, k) &&
           (strcmp(k, "text") == 0 || strcmp(k, "email") == 0 ||
            strcmp(k, "password") == 0 || strcmp(k, "search") == 0 ||
            strcmp(k, "number") == 0)) {
@@ -86,7 +96,18 @@ void esm_ir_gen_props_object(Sb *sb, IrNode *node, const char *tag,
         char setter[128];
         snprintf(setter, sizeof(setter), "set%c%s",
                  (char)toupper((unsigned char)v[0]), v + 1);
-        esm_ir_sb_addf(sb, " value: %s, onInput: (e) => %s(e.target.value)", v, setter);
+        int checkbox = input_type && !strcmp(input_type, "checkbox");
+        int radio = input_type && !strcmp(input_type, "radio");
+        if (radio) {
+          const char *value = ir_attr(node, "value");
+          esm_ir_sb_addf(sb, " checked: %s === ", v);
+          esm_ir_emit_dom_attr_value(sb, value ? value : "on", c);
+          esm_ir_sb_addf(sb, ", onChange: (e) => %s(e.target.value)", setter);
+        } else if (checkbox) {
+          esm_ir_sb_addf(sb, " checked: %s, onChange: (e) => %s(e.target.checked)", v, setter);
+        } else {
+          esm_ir_sb_addf(sb, " value: %s, onInput: (e) => %s(e.target.value)", v, setter);
+        }
         int has_name = 0;
         for (size_t j = 0; j < node->n_kids; j++) {
           IrNode *o = node->kids[j];

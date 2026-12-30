@@ -208,6 +208,7 @@ const char *solid_ir_tag_to_div_plus_class(const char *tag);
 const char *solid_ir_html_tag_for(const char *tag);
 void solid_ir_solid_track_signal(GenCtx *ctx, const char *name);
 void solid_ir_solid_emit_expr(StrBuf *sb, const char *expr, GenCtx *ctx);
+void solid_ir_emit_jsx_attr_string(StrBuf *sb, const char *val);
 void solid_ir_emit_jsx_value(StrBuf *sb, const char *val, int force_expr);
 void solid_ir_emit_js_literal(StrBuf *sb, const char *val);
 void solid_ir_append_style_entry_class(char *classes, size_t classes_sz,

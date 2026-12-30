@@ -4,6 +4,7 @@ void solid_ir_sb_init(StrBuf *sb) {
   sb->cap = 65536;
   sb->len = 0;
   sb->buf = calloc(sb->cap, 1);
+  if (!sb->buf) solid_ir_sb_oom();
 }
 
 void solid_ir_sb_oom(void) {
@@ -184,6 +185,21 @@ void solid_ir_solid_track_signal(GenCtx *ctx, const char *name) {
 
 
 
+void solid_ir_emit_jsx_attr_string(StrBuf *sb, const char *val) {
+  solid_ir_sb_append(sb, "\"");
+  for (const char *p = val ? val : ""; *p; p++) {
+    if (*p == '"') solid_ir_sb_append(sb, "&quot;");
+    else if (*p == '&') solid_ir_sb_append(sb, "&amp;");
+    else if (*p == '<') solid_ir_sb_append(sb, "&lt;");
+    else if (*p == '>') solid_ir_sb_append(sb, "&gt;");
+    else {
+      char ch[2] = {*p, 0};
+      solid_ir_sb_append(sb, ch);
+    }
+  }
+  solid_ir_sb_append(sb, "\"");
+}
+
 void solid_ir_emit_jsx_value(StrBuf *sb, const char *val, int force_expr) {
   if (!val) {
     solid_ir_sb_append(sb, "{undefined}");
@@ -209,9 +225,7 @@ void solid_ir_emit_jsx_value(StrBuf *sb, const char *val, int force_expr) {
       return;
     }
   }
-  char *esc = js_escape_dq_dup(val);
-  solid_ir_sb_appendf(sb, "\"%s\"", esc ? esc : "");
-  free(esc);
+  solid_ir_emit_jsx_attr_string(sb, val);
 }
 
 void solid_ir_emit_js_literal(StrBuf *sb, const char *val) {
@@ -219,7 +233,8 @@ void solid_ir_emit_js_literal(StrBuf *sb, const char *val) {
     solid_ir_sb_append(sb, "null");
     return;
   }
-  if (solid_ir_looks_like_number(val) || solid_ir_looks_like_bool(val)) {
+  if (solid_ir_looks_like_number(val) || solid_ir_looks_like_bool(val) ||
+      strcmp(val, "null") == 0) {
     solid_ir_sb_append(sb, val);
     return;
   }

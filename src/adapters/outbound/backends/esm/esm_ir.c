@@ -93,15 +93,8 @@ char *esm_generate_from_ir(IrProgram *ir) {
     esm_ir_sb_add(&out, "];\n\n");
     esm_ir_sb_add(&out, "export default { __cord: 'app', routes: routes, theme: theme };\n");
   } else {
-    const char *root_comp = NULL;
-    static char buf[96];
-    for (size_t i = 0; i < ir->root->n_kids; i++) {
-      IrNode *d = ir->root->kids[i];
-      if (!d || d->kind != IR_COMPONENT) continue;
-      snprintf(buf, sizeof(buf), "%s", d->name ? d->name : "Component");
-      root_comp = buf;
-      break;
-    }
+    IrNode *root = cord_entry_component(ir);
+    const char *root_comp = root ? root->name : NULL;
     if (root_comp)
       esm_ir_sb_addf(&out, "export default %s;\n", root_comp);
     else

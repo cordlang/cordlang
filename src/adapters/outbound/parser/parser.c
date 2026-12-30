@@ -2,6 +2,7 @@
 
 Parser *parser_create(Lexer *lexer) {
   Parser *p = calloc(1, sizeof(Parser));
+  if (!p) return NULL;
   p->lexer = lexer;
   p->ast = ast_create();
   return p;
@@ -86,6 +87,111 @@ char *parser_token_str(Token t) {
   return s;
 }
 
+/* Capture a balanced call or parenthesized value without decoding and then
+ * reassembling string tokens (which can lose quotes, escapes, and operators).
+ * current points at the identifier or '=' directly before the opening '('.
+ */
+char *parser_capture_call(Parser *p, int unwrap) {
+  Token first = p->current;
+  if (!first.start || parser_peek(p).type != TOKEN_LPAREN) return NULL;
+  int depth = 0;
+  Token last = first;
+  do {
+    Token next = parser_peek(p);
+    if (next.type == TOKEN_EOF || next.type == TOKEN_NEWLINE ||
+        next.type == TOKEN_DEDENT || next.type == TOKEN_INDENT) {
+      parser_fail(p, "Unbalanced expression: Expected ')' to close expression", next.line, next.col);
+      return NULL;
+    }
+    last = parser_advance(p);
+    if (last.type == TOKEN_LPAREN) depth++;
+    if (last.type == TOKEN_RPAREN) depth--;
+  } while (depth > 0);
+  const char *begin = first.start;
+  const char *end = begin + first.len + (last.col - first.col);
+  if (unwrap) {
+    while (begin < end && isspace((unsigned char)*begin)) begin++;
+    if (begin < end && *begin == '(') begin++;
+    if (end > begin && end[-1] == ')') end--;
+    while (begin < end && isspace((unsigned char)*begin)) begin++;
+    while (end > begin && isspace((unsigned char)end[-1])) end--;
+  }
+  if (end <= begin) {
+    parser_fail(p, "Expected expression", last.line, last.col);
+    return NULL;
+  }
+  size_t len = (size_t)(end - begin);
+  char *value = malloc(len + 1);
+  if (!value) {
+    parser_fail(p, "out of memory capturing expression", first.line, first.col);
+    return NULL;
+  }
+  memcpy(value, begin, len);
+  value[len] = '\0';
+  return value;
+}
+
+/* Capture a single-line control expression from the original source.
+ * The lexer also recognizes markup tokens (e.g. path strings and '|>'),
+ * so reconstructing a JavaScript-like expression from those tokens loses
+ * information. Stop at an unquoted top-level " key=" in a for header. */
+char *parser_capture_control_expr(Parser *p, int stop_at_key) {
+  const char *begin = p->current.start + p->current.len;
+  const char *limit = p->lexer->source + p->lexer->source_len;
+  const char *end = begin;
+  const char *key = NULL;
+  int depth = 0;
+  char quote = 0;
+  while (end < limit && *end != '\n') {
+    char c = *end;
+    if (quote) {
+      if (c == '\\' && end + 1 < limit && end[1] != '\n') end++;
+      else if (c == quote) quote = 0;
+    } else if (c == '"' || c == '\'') {
+      quote = c;
+    } else if (c == '#' || (c == '/' && end + 1 < limit && end[1] == '/')) {
+      break;
+    } else if (c == '(' || c == '[' || c == '{') {
+      depth++;
+    } else if (c == ')' || c == ']' || c == '}') {
+      if (--depth < 0) {
+        parser_fail(p, "Unexpected closing delimiter in control expression",
+                    p->current.line, p->current.col);
+        break;
+      }
+    } else if (stop_at_key && !depth && end > begin && isspace((unsigned char)end[-1]) &&
+               limit - end >= 3 && !memcmp(end, "key", 3)) {
+      const char *eq = end + 3;
+      while (eq < limit && (*eq == ' ' || *eq == '\t')) eq++;
+      if (eq < limit && *eq == '=') {
+        key = end;
+        break;
+      }
+    }
+    end++;
+  }
+  while (parser_peek(p).type != TOKEN_NEWLINE && parser_peek(p).type != TOKEN_EOF &&
+         parser_peek(p).type != TOKEN_INDENT && parser_peek(p).type != TOKEN_DEDENT) {
+    if (key && parser_peek(p).start == key) break;
+    parser_advance(p);
+  }
+  while (begin < end && isspace((unsigned char)*begin)) begin++;
+  while (end > begin && isspace((unsigned char)end[-1])) end--;
+  if (depth || quote || end == begin) {
+    parser_fail(p, "Expected balanced control expression", p->current.line, p->current.col);
+    return NULL;
+  }
+  size_t len = (size_t)(end - begin);
+  char *expr = malloc(len + 1);
+  if (!expr) {
+    parser_fail(p, "out of memory capturing control expression", p->current.line, p->current.col);
+    return NULL;
+  }
+  memcpy(expr, begin, len);
+  expr[len] = 0;
+  return expr;
+}
+
 AST *parser_parse(Parser *p) {
   lexer_tokenize(p->lexer);
 
@@ -98,7 +204,7 @@ AST *parser_parse(Parser *p) {
     return result;
   }
 
-  while (parser_peek(p).type != TOKEN_EOF) {
+  while (!p->had_error && parser_peek(p).type != TOKEN_EOF) {
     if (parser_peek(p).type == TOKEN_ERROR) {
       Token t = parser_peek(p);
       parser_fail(p, "invalid token", t.line, t.col);

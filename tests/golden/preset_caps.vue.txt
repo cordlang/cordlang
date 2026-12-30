@@ -9,7 +9,7 @@
 <template>
 <div class="flex flex-col gap-16 p-24">
   <div class="flex flex-row gap-8 flex items-center justify-center">
-    <CordIcon :name="sparkles" />
+    <CordIcon name="sparkles" />
     <h1 class="text-2xl font-bold">
       Capabilities
     </h1>
@@ -19,7 +19,7 @@
       Motion + icons
     </p>
   </CordMotion>
-  <CordChart :type="bar" :data="sales" />
+  <CordChart type="bar" :data="sales" />
 </div>
 </template>
 

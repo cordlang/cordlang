@@ -30,10 +30,10 @@ cordlang compile src/app.cord --backend solid
 | `@click=…` | `onClick={…}` |
 | `bind=x` | binding controlado (signal + onInput) |
 | `if` / `for` | condicionales / `.map` en JSX (como React IR) |
-| `route` + `layout`/`slot` | `<Router>` / `<Route component={…}>` + `<Outlet />` |
+| `route` + `layout`/`slot` | `<Router>` / `<Route component={…}>` + `props.children` |
 | `context` / `provide` / `ctx` | `createContext` / `Provider` / `useContext` |
 | `theme` | `theme.css` vía `theme_css_generate_from_ir` |
-| `link to=…` | `<Link href="…">` |
+| `link to=…` | `<A href="…">` (router) / `<a href="…">` |
 
 ## Archivos generados
 

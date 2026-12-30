@@ -1,0 +1,55 @@
+/* cordlang: source=input.cord */
+import { h, frag, txt, keyed, component, ErrorBoundary, Portal, Suspense } from '/@cord/runtime.js';
+
+export const theme = null;
+
+export const App = component('App', function (props, $) {
+  const [checked, setChecked] = $.state('checked', false);
+  const [choice, setChoice] = $.state('choice', 'a');
+  const [n, setN] = $.state('n', 1);
+  return frag([
+    ((n) ? frag([
+      h('p', {}, [
+        'Visible',
+      ]),
+    ]) : frag([
+      h('p', {}, [
+        'Hidden',
+      ]),
+    ])),
+    h('div', { class: 'flex flex-col' }, [
+      h('p', {}, [
+        'Literal 1 < 2 & #{n}',
+      ]),
+      h('input', { type: 'checkbox', checked: checked, onChange: (e) => setChecked(e.target.checked), name: 'checked' }),
+      h('input', { type: 'radio', checked: choice === 'a', onChange: (e) => setChoice(e.target.value), name: 'choice', value: 'a' }),
+      h('input', { type: 'radio', checked: choice === 'b', onChange: (e) => setChoice(e.target.value), name: 'choice', value: 'b' }),
+      h('input', { type: 'number', value: n, onInput: (e) => setN(e.target.value), name: 'n' }),
+      h('input', { type: 'text', placeholder: 'Say "hi" & welcome', readonly: true }),
+      h('img', { src: '/sample.png', alt: 'Say "hi" & welcome' }),
+      h('a', { href: '/' }, [
+        'Home',
+      ]),
+      h('a', { href: 'https://example.com' }, [
+        'External',
+      ]),
+      h('hr', {}),
+      h('br', {}),
+      ((checked) ? frag([
+        h('p', {}, [
+          'Checked',
+        ]),
+      ]) : frag([
+        h('p', {}, [
+          'Unchecked',
+        ]),
+      ])),
+      h('p', {}, [
+        'Choice:',
+        (choice),
+      ]),
+    ]),
+  ]);
+});
+
+export default App;

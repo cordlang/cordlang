@@ -43,7 +43,7 @@ function setCount(v) { count.value = typeof v === 'function' ? v(count.value) : 
       pending
     </p>
   </template>
-  <form onsubmit={formAction}>
+  <form @submit.prevent="formAction">
     <button class="btn">
       Go
     </button>

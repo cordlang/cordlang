@@ -19,13 +19,15 @@ void svelte_layout_name(const char *orig, char *out, size_t n) {
   snprintf(out, n, "%c%s", (char)toupper((unsigned char)orig[0]), orig + 1);
 }
 
-void svelte_project_partition_from_ir(SvelteProject *p, IrNode *root) {
+void svelte_project_partition_from_ir(SvelteProject *p, IrProgram *ir) {
   memset(p, 0, sizeof(*p));
-  if (!root) return;
+  if (!ir || !ir->root) return;
+  IrNode *root = ir->root;
 
   IrNode *raw_comps[SV_MAX_UNITS];
   IrNode *raw_layouts[16];
   int n_comp = 0, n_layout = 0;
+  IrNode *entry = cord_entry_component(ir);
 
   for (size_t i = 0; i < root->n_kids; i++) {
     IrNode *c = root->kids[i];
@@ -78,6 +80,7 @@ void svelte_project_partition_from_ir(SvelteProject *p, IrNode *root) {
     snprintf(u->name, sizeof(u->name), "%s",
              raw_comps[i]->name ? raw_comps[i]->name : "Component");
     u->ir_def = raw_comps[i];
+    if (u->ir_def == entry) p->entry_unit = u;
     if (svelte_is_route_target_ir(u->name, p->routes, p->n_routes) ||
         svelte_name_ends_with(u->name, "Page")) {
       u->kind = SK_PAGE;
@@ -94,6 +97,7 @@ void svelte_project_partition_from_ir(SvelteProject *p, IrNode *root) {
     cord_guess_source_path(u->name, u->dir, u->source_path,
                            sizeof(u->source_path));
     svelte_scan_deps_ir(u->ir_def, u);
+    if (u->deps_truncated) p->truncated = 1;
   }
 
   for (int i = 0; i < n_layout; i++) {
@@ -117,6 +121,7 @@ void svelte_project_partition_from_ir(SvelteProject *p, IrNode *root) {
     u->use_slot = 1;
     p->has_router = 1;
     svelte_scan_deps_ir(u->ir_def, u);
+    if (u->deps_truncated) p->truncated = 1;
   }
 
   if (p->truncated) {

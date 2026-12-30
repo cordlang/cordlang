@@ -118,7 +118,7 @@ typedef struct {
 typedef enum { RK_PAGE = 0, RK_COMPONENT = 1, RK_LAYOUT = 2 } ReactKind;
 
 #define REACT_MAX_UNITS 64
-#define REACT_MAX_USED 24
+#define REACT_MAX_USED (REACT_MAX_UNITS + 32)
 #define REACT_MAX_ROUTES 64
 
 typedef struct {
@@ -159,6 +159,7 @@ typedef struct {
   char action_stubs[8][64];
   int n_action_stubs;
   char used[REACT_MAX_USED][96];
+  int deps_truncated;
   int n_used;
   char ctx_names[16][64];
   int n_ctx;
@@ -169,6 +170,7 @@ typedef struct {
 
 typedef struct {
   ReactUnit units[REACT_MAX_UNITS];
+  ReactUnit *entry_unit;
   int n_units;
   IrNode *routes[REACT_MAX_ROUTES];
   int n_routes;
@@ -196,6 +198,7 @@ int react_ir_is_dom_a11y_or_data_attr(const char *name);
 int react_ir_looks_like_js_expr(const char *s);
 int react_ir_is_stringish_prop_name(const char *name);
 int react_ir_needs_js_arrow(const char *handler);
+void react_ir_event_name(const char *event, char *out, size_t size);
 int react_ir_attr_is_true(const char *v);
 int react_ir_is_style_attr_name(const char *name);
 int react_ir_is_style_bool_name(const char *name);

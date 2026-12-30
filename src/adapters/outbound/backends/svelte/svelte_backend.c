@@ -28,7 +28,7 @@ int svelte_emit_modules_from_ir(IrProgram *ir, SvelteWriteFn write_fn,
   if (!ir || !ir->root) return -1;
   SvelteProject *proj = calloc(1, sizeof(SvelteProject));
   if (!proj) return -1;
-  svelte_project_partition_from_ir(proj, ir->root);
+  svelte_project_partition_from_ir(proj, ir);
   if (proj->truncated) {
     free(proj);
     return -1;
@@ -87,7 +87,7 @@ char *svelte_svelte_generate_impl_ir(IrProgram *ir) {
   svelte_sb_init(&sb);
   SvelteProject *proj = calloc(1, sizeof(SvelteProject));
   if (!proj) return strdup("<!-- empty -->\n");
-  svelte_project_partition_from_ir(proj, ir->root);
+  svelte_project_partition_from_ir(proj, ir);
   if (proj->truncated) {
     free(proj);
     return NULL;

@@ -1,12 +1,22 @@
+// ===== src/pages/CordAppPage.jsx =====
+/* cordlang: source=src/pages/CordAppPage.cord */
+
+export default function CordAppPage({  }) {
+  return (
+    <>
+      <div class="flex flex-col" class={frame} aria-hidden="true" role="group" data-preview="true">
+        <p>
+          {'preview slot'}
+        </p>
+      </div>
+    </>
+  );
+}
+
 // ===== src/App.jsx =====
 /* cordlang: source=src/app.cord */
+import CordAppPage from './pages/CordAppPage';
 
 export default function App() {
-  return (
-    <div class="flex flex-col" class={frame} aria-hidden="true" role="group" data-preview="true">
-      <p>
-        {'preview slot'}
-      </p>
-    </div>
-  );
+  return <CordAppPage />;
 }

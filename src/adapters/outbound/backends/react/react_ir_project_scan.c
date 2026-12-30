@@ -76,6 +76,8 @@ void react_ir_unit_add_used(ReactUnit *u, const char *name) {
   if (u->n_used < REACT_MAX_USED) {
     snprintf(u->used[u->n_used], sizeof(u->used[0]), "%s", name);
     u->n_used++;
+  } else {
+    u->deps_truncated = 1;
   }
 }
 

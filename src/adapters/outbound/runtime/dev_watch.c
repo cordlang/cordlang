@@ -36,23 +36,40 @@ static void path_to_rel(const char *root, const char *abs, char *out, size_t n) 
   out[i] = '\0';
 }
 
-static unsigned long long file_sig(const char *path, time_t mtime, long long size) {
+static unsigned long long file_sig(const char *path, unsigned long long mtime, long long size) {
   unsigned long long h = 14695981039346656037ULL;
   for (const char *p = path; *p; p++) {
     char c = *p;
+#ifdef _WIN32
     if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+#endif
     if (c == '\\') c = '/';
     h = h * 1099511628211ULL ^ (unsigned long long)(unsigned char)c;
   }
   h = h * 1099511628211ULL ^ (unsigned long long)mtime;
   h = h * 1099511628211ULL ^ (unsigned long long)size;
+  /* Source/config writes can preserve timestamps on some file systems.
+   * Public assets may be large, so use high-resolution timestamps for them. */
+  size_t n = strlen(path);
+  if ((n >= 5 && (!strcmp(path + n - 5, ".cord") ||
+                  !strcmp(path + n - 5, ".CORD"))) ||
+      (n >= 13 && !strcmp(path + n - 13, "cordlang.json"))) {
+    FILE *f = fopen(path, "rb");
+    if (f) {
+      unsigned char buf[4096];
+      size_t got;
+      while ((got = fread(buf, 1, sizeof(buf), f)) != 0)
+        for (size_t i = 0; i < got; i++) h = h * 1099511628211ULL ^ buf[i];
+      fclose(f);
+    }
+  }
   return h;
 }
 
 static void stamp_add(WatchSnapshot *snap, const char *root, const char *abs,
-                      time_t mtime, long long size) {
+                      unsigned long long mtime, long long size) {
   unsigned long long sig = file_sig(abs, mtime, size);
-  snap->stamp.hash ^= sig + (unsigned long long)snap->stamp.files * 0x9e3779b97f4a7c15ULL;
+  snap->stamp.hash ^= sig;
   snap->stamp.files++;
   if (snap->n_files < MAX_WATCH_FILES) {
     WatchFile *f = &snap->files[snap->n_files++];
@@ -102,8 +119,8 @@ static void walk_stamp(const char *root, const char *dir, WatchSnapshot *snap,
       ULARGE_INTEGER t;
       t.LowPart = fd.ftLastWriteTime.dwLowDateTime;
       t.HighPart = fd.ftLastWriteTime.dwHighDateTime;
-      stamp_add(snap, root, path, (time_t)(t.QuadPart / 10000000ULL),
-                (long long)fd.nFileSizeLow);
+      stamp_add(snap, root, path, t.QuadPart,
+                (long long)(((unsigned long long)fd.nFileSizeHigh << 32) | fd.nFileSizeLow));
     }
   } while (FindNextFileA(h, &fd));
   FindClose(h);
@@ -125,7 +142,14 @@ static void walk_stamp(const char *root, const char *dir, WatchSnapshot *snap,
     if (S_ISDIR(sb.st_mode)) {
       walk_stamp(root, path, snap, depth + 1, next_pub);
     } else if (is_cord_file(ent->d_name) || in_public) {
-      stamp_add(snap, root, path, sb.st_mtime, (long long)sb.st_size);
+#ifdef __APPLE__
+      unsigned long long ns = (unsigned long long)sb.st_mtimespec.tv_sec * 1000000000ULL
+                            + (unsigned long long)sb.st_mtimespec.tv_nsec;
+#else
+      unsigned long long ns = (unsigned long long)sb.st_mtim.tv_sec * 1000000000ULL
+                            + (unsigned long long)sb.st_mtim.tv_nsec;
+#endif
+      stamp_add(snap, root, path, ns, (long long)sb.st_size);
     }
   }
   closedir(d);

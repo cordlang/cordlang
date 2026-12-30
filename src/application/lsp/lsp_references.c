@@ -54,9 +54,9 @@
   uri[0] = '\0';
   *line = 0;
   *character = 0;
-  const char *td = strstr(msg, "\"textDocument\"");
+  const char *td = json_params_member(msg, "textDocument");
   if (td) json_get_str(td, "uri", uri, uri_sz);
-  const char *pos = strstr(msg, "\"position\"");
+  const char *pos = json_params_member(msg, "position");
   if (pos) {
     json_get_int(pos, "line", line);
     json_get_int(pos, "character", character);
@@ -75,6 +75,7 @@
     p++;
   }
   if (ln != line) return 0;
+  character = lsp_utf16_to_byte(p, character);
   int col = 0;
   while (*p && col < character && *p != '\n') {
     p++;
@@ -87,8 +88,8 @@
     start--;
   const char *end = p;
   while (*end && (isalnum((unsigned char)*end) || *end == '_')) end++;
-  *start_ch = (int)(start - ls);
-  *end_ch = (int)(end - ls);
+  *start_ch = lsp_byte_to_utf16(ls, (int)(start - ls));
+  *end_ch = lsp_byte_to_utf16(ls, (int)(end - ls));
   return *end_ch > *start_ch;
 }
 
@@ -103,8 +104,10 @@
   ident_range(d ? d->text : NULL, line, character, name, name_sz, &sc, &ec);
   (void)sc;
   (void)ec;
+  const char *extra[MAX_DOCS];
+  int n_extra = lsp_extra_paths(extra, MAX_DOCS);
   if (!name[0] || !d || !d->path ||
-      !symbols_name_is_component(d->path, name, lsp_overlay, NULL)) {
+      !symbols_name_is_component(d->path, name, lsp_overlay, NULL, extra, n_extra)) {
     if (err_if_none)
       respond_err(id, -32602, "not a renamable component");
     return 0;
@@ -121,7 +124,7 @@
     return;
   }
   int include_decl = 1;
-  const char *ctx = strstr(msg, "\"context\"");
+  const char *ctx = json_params_member(msg, "context");
   if (ctx) json_get_bool(ctx, "includeDeclaration", &include_decl);
 
   const char *extra[MAX_DOCS];
@@ -147,13 +150,14 @@
     abs_uri(it->path, file_uri, sizeof(file_uri));
     char *uri_esc = json_escape_dup(file_uri);
     int sl = it->line > 0 ? it->line - 1 : 0;
-    int sc = it->col > 0 ? it->col - 1 : 0;
+    int sc, ec;
+    lsp_loc_cols(it, &sc, &ec);
     char item[1536];
     snprintf(item, sizeof(item),
              "%s{\"uri\":\"%s\",\"range\":{\"start\":{\"line\":%d,"
              "\"character\":%d},\"end\":{\"line\":%d,\"character\":%d}}}",
              i ? "," : "", uri_esc ? uri_esc : "", sl, sc, sl,
-             sc + it->length);
+             ec);
     free(uri_esc);
     size_t il = strlen(item);
     if (len + il + 2 >= cap) {

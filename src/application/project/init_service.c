@@ -7,7 +7,16 @@
 static int write_rel(const char *root, const char *rel, const char *content) {
   char *path = fs_join(root, rel);
   if (!path) return -1;
-  int rc = fs_write_file(path, content);
+  char *dir = fs_dirname(path);
+  int rc = dir ? fs_mkdir_p(dir) : -1;
+  free(dir);
+  FILE *file = rc == 0 ? fopen(path, "wbx") : NULL;
+  if (!file) rc = -1;
+  else {
+    size_t len = strlen(content);
+    rc = fwrite(content, 1, len, file) == len ? 0 : -1;
+    if (fclose(file) != 0) rc = -1;
+  }
   free(path);
   return rc;
 }
@@ -37,7 +46,9 @@ static char *find_up(const char *start, const char *relpath) {
 }
 
 static char *resolve_template_dir(const char *template_name) {
-  if (!template_name || !*template_name) return NULL;
+  if (!template_name || !*template_name || strchr(template_name, '/') ||
+      strchr(template_name, '\\') || !strcmp(template_name, ".") ||
+      !strcmp(template_name, "..")) return NULL;
   char *cwd = fs_cwd();
   if (!cwd) return NULL;
 
@@ -68,8 +79,8 @@ static int init_from_template(const char *root, const char *template_name,
     return 1;
   }
 
-  /* Copy tree into root. For in-place, copy children; for new dir, copy into it. */
-  if (fs_copy_tree(src, root) != 0) {
+  /* Refuse existing destination files; never overwrite an in-place project. */
+  if (fs_copy_tree_new(src, root) != 0) {
     fprintf(stderr, "Error: failed to copy template '%s' → '%s'\n",
             template_name, root);
     free(src);
@@ -91,14 +102,34 @@ static int init_from_template(const char *root, const char *template_name,
 }
 
 static int init_default(const char *root, int in_place) {
-  char *cfg_path = fs_join(root, "cordlang.json");
-  if (!cfg_path) return 1;
-  if (fs_exists(cfg_path)) {
-    fprintf(stderr, "Error: already a Cordlang project (%s)\n", cfg_path);
-    free(cfg_path);
-    return 1;
+  /* Refuse to replace existing source or documentation in an in-place init. */
+  static const char *files[] = {
+      "cordlang.json", "src/app.cord", "src/layouts/default.cord",
+      "src/pages/HomePage.cord", "src/pages/AboutPage.cord", "README.md",
+      ".gitignore", "public/README.md", NULL
+  };
+  for (int i = 0; files[i]; i++) {
+    char *path = fs_join(root, files[i]);
+    if (!path || fs_exists(path)) {
+      fprintf(stderr, "Error: init would overwrite %s\n", path ? path : files[i]);
+      free(path);
+      return 1;
+    }
+    free(path);
   }
-  free(cfg_path);
+
+  static const char *dirs[] = {"src", "src/layouts", "src/pages",
+                               "src/components", "public", NULL};
+  for (int i = 0; dirs[i]; i++) {
+    char *path = fs_join(root, dirs[i]);
+    if (!path || (fs_exists(path) &&
+                  (!fs_is_dir(path) || !fs_path_within(root, path)))) {
+      fprintf(stderr, "Error: invalid project directory %s\n", path ? path : dirs[i]);
+      free(path);
+      return 1;
+    }
+    free(path);
+  }
 
   const char *config =
       "{\n"
@@ -244,29 +275,25 @@ int init_service_run(const char *project_name, const char *template_name) {
   const char *name = project_name && *project_name ? project_name : ".";
   int in_place = strcmp(name, ".") == 0;
 
-  if (!in_place) {
-    if (fs_exists(name)) {
-      fprintf(stderr, "Error: '%s' already exists\n", name);
-      return 1;
-    }
-    if (fs_mkdir_p(name) != 0) {
-      fprintf(stderr, "Error: cannot create '%s'\n", name);
-      return 1;
-    }
+  if (!in_place && fs_exists(name)) {
+    fprintf(stderr, "Error: '%s' already exists\n", name);
+    return 1;
   }
 
-  const char *root = name;
-
   if (template_name && *template_name) {
-    char *cfg_path = fs_join(root, "cordlang.json");
+    char *cfg_path = fs_join(name, "cordlang.json");
     if (cfg_path && fs_exists(cfg_path)) {
       fprintf(stderr, "Error: already a Cordlang project (%s)\n", cfg_path);
       free(cfg_path);
       return 1;
     }
     free(cfg_path);
-    return init_from_template(root, template_name, in_place);
+    return init_from_template(name, template_name, in_place);
   }
 
-  return init_default(root, in_place);
+  if (!in_place && fs_mkdir_p(name) != 0) {
+    fprintf(stderr, "Error: cannot create '%s'\n", name);
+    return 1;
+  }
+  return init_default(name, in_place);
 }

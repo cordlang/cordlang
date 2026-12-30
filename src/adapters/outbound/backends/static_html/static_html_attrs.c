@@ -247,7 +247,9 @@ void statich_emit_html_attrs(StrBuf *sb, IrNode *node, const char *tag) {
         strcmp(an, "data-purpose") == 0 ||
         strcmp(an, "data-importance") == 0) {
       statich_sb_appendf(sb, " %s=\"", an);
-      statich_html_escape_append(sb, c->value ? c->value : "");
+      const char *value = c->value ? c->value : "";
+      if (strcmp(an, "href") == 0 && !url_href_is_safe(value)) value = "#";
+      statich_html_escape_append(sb, value);
       statich_sb_append(sb, "\"");
     }
   }

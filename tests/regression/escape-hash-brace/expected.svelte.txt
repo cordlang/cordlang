@@ -7,7 +7,7 @@
 
 <div class="flex flex-col gap-8">
   <p>
-    show #{count}
+    show #&#123;count&#125;
   </p>
   <p>
     live 
@@ -15,7 +15,7 @@
   </p>
   <p>
     mix 
-    #{count}
+    #&#123;count&#125;
      and 
     {count}
   </p>

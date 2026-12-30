@@ -96,7 +96,9 @@ void vue_emit_vue_prop_value(StrBuf *sb, const char *val) {
       return;
     }
   }
-  vue_sb_appendf(sb, "\"%s\"", val);
+  char *esc = cord_markup_escape_dup(val);
+  vue_sb_appendf(sb, "\"%s\"", esc ? esc : "");
+  free(esc);
 }
 
 int vue_is_style_attr(const char *name) {

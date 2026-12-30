@@ -6,21 +6,29 @@ static int severity_of(DiagLevel lvl) {
   return 3;
 }
 
- void publish_diagnostics(const char *uri, LspDoc *d) {
+/* An open buffer is a module, not a fully resolved single-file project.
+ * Treat declared imports as names so editing them does not produce spurious
+ * unknown-component errors. Project validation remains the CLI check's job. */
+void lsp_check_document(LspDoc *d, DiagList *diags) {
   if (!d) return;
+  doc_ensure_text(d);
+  if (!d->text) return;
+  const char *label = d->path ? d->path : d->uri;
+  CompileResult r = compiler_parse_source(d->text, strlen(d->text));
+  if (!r.ok || !r.ast || !r.ast->root) {
+    diag_emit(diags, DIAG_ERROR, label, r.error_line, r.error_col,
+              "%s", r.error ? r.error : "parse failed");
+  } else {
+    check_service_on_module(r.ast->root, label, diags);
+  }
+  compiler_result_free(&r);
+}
 
+void publish_diagnostics(const char *uri, LspDoc *d) {
+  if (!d) return;
   DiagList diags;
   diag_list_init(&diags);
-
-  const char *label = d->path ? d->path : (uri ? uri : "<buffer>");
-  if (d->text) {
-    check_service_run_source(label, d->text, strlen(d->text), &diags);
-  } else if (d->path && fs_exists(d->path)) {
-    check_service_run(d->path, &diags);
-  } else {
-    diag_list_free(&diags);
-    return;
-  }
+  lsp_check_document(d, &diags);
 
   size_t cap = 8192;
   size_t len = 0;
@@ -46,6 +54,24 @@ static int severity_of(DiagLevel lvl) {
     Diagnostic *dg = &diags.items[i];
     int line = dg->line > 0 ? dg->line - 1 : 0;
     int col = dg->col > 0 ? dg->col - 1 : 0;
+    const char *line_text = lsp_line_start(d->text, line);
+    int end = col + 1;
+    if (line_text) {
+      col = lsp_byte_to_utf16(line_text, col);
+      end = lsp_byte_to_utf16(line_text, end);
+      if (end < col) end = col;
+      if (dg->code && strcmp(dg->code, "jsx-attr") == 0 && dg->message) {
+        const char *from = strchr(dg->message, '\'');
+        const char *to = from ? strchr(from + 1, '\'') : NULL;
+        int n = to ? (int)(to - from - 1) : 0;
+        int byte = dg->col - 1;
+        if (n > 0 && byte >= n && (size_t)byte <= strlen(line_text) &&
+            !strncmp(line_text + byte - n, from + 1, (size_t)n)) {
+          col = lsp_byte_to_utf16(line_text, byte - n);
+          end = lsp_byte_to_utf16(line_text, byte);
+        }
+      }
+    }
     char *msg_esc = json_escape_dup(dg->message ? dg->message : "");
     char *code_esc =
         dg->code && dg->code[0] ? json_escape_dup(dg->code) : NULL;
@@ -58,28 +84,28 @@ static int severity_of(DiagLevel lvl) {
                "\"end\":{\"line\":%d,\"character\":%d}},\"severity\":%d,"
                "\"source\":\"cordlang\",\"code\":\"%s\",\"message\":\"%s\","
                "\"data\":{\"hint\":\"%s\",\"code\":\"%s\"}}",
-               i ? "," : "", line, col, line, col + 1, severity_of(dg->level),
+               i ? "," : "", line, col, line, end, severity_of(dg->level),
                code_esc, msg_esc ? msg_esc : "", hint_esc, code_esc);
     } else if (code_esc) {
       snprintf(item, sizeof(item),
                "%s{\"range\":{\"start\":{\"line\":%d,\"character\":%d},"
                "\"end\":{\"line\":%d,\"character\":%d}},\"severity\":%d,"
                "\"source\":\"cordlang\",\"code\":\"%s\",\"message\":\"%s\"}",
-               i ? "," : "", line, col, line, col + 1, severity_of(dg->level),
+               i ? "," : "", line, col, line, end, severity_of(dg->level),
                code_esc, msg_esc ? msg_esc : "");
     } else if (hint_esc) {
       snprintf(item, sizeof(item),
                "%s{\"range\":{\"start\":{\"line\":%d,\"character\":%d},"
                "\"end\":{\"line\":%d,\"character\":%d}},\"severity\":%d,"
                "\"source\":\"cordlang\",\"message\":\"%s — %s\"}",
-               i ? "," : "", line, col, line, col + 1, severity_of(dg->level),
+               i ? "," : "", line, col, line, end, severity_of(dg->level),
                msg_esc ? msg_esc : "", hint_esc);
     } else {
       snprintf(item, sizeof(item),
                "%s{\"range\":{\"start\":{\"line\":%d,\"character\":%d},"
                "\"end\":{\"line\":%d,\"character\":%d}},\"severity\":%d,"
                "\"source\":\"cordlang\",\"message\":\"%s\"}",
-               i ? "," : "", line, col, line, col + 1, severity_of(dg->level),
+               i ? "," : "", line, col, line, end, severity_of(dg->level),
                msg_esc ? msg_esc : "");
     }
     free(msg_esc);

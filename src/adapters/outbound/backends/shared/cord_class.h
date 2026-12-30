@@ -40,6 +40,17 @@ const char *cord_html_tag_for(const char *tag);
 int cord_looks_like_number(const char *s);
 int cord_looks_like_bool(const char *s);
 
+/* Input shorthand tag/flags and explicit type= (explicit wins except for the
+ * dedicated checkbox/radio tags). NULL means the browser's default text type. */
+const char *cord_input_type(const IrNode *node);
+
+/* HTML/JSX/Svelte/Vue quoted attributes are markup, not JS strings. */
+char *cord_markup_escape_dup(const char *value);
+
+/* Prefer an entry-file App/CordApp, then a local Page, then the first local
+ * component; only fall back to imported components without a local one. */
+IrNode *cord_entry_component(IrProgram *ir);
+
 /*
  * Build the full class string for an element node into `classes`
  * (NUL-terminated, may start with a space). base_class may be NULL.

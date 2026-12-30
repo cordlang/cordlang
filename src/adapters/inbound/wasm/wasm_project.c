@@ -5,13 +5,13 @@
 #include <string.h>
 
 static void wasm_skip_ws(const char **p) {
-  while (*p && **p && isspace((unsigned char)**p)) (*p)++;
+  while (*p && (**p == ' ' || **p == '\n' || **p == '\r' || **p == '\t')) (*p)++;
 }
 static int wasm_buf_push(char **buf, size_t *len, size_t *cap,
                          unsigned char byte) {
   if (*len > SIZE_MAX - 2) return 0;
   if (*len + 2 > *cap) {
-    size_t next = *cap ? *cap * 2 : 64;
+    size_t next = *cap ? *cap : 64;
     while (*len + 2 > next) {
       if (next > SIZE_MAX / 2) return 0;
       next *= 2;

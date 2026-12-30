@@ -1,5 +1,4 @@
 #include "adapters/outbound/fs/fs_internal.h"
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -9,78 +8,79 @@
 #include <dirent.h>
 #endif
 
+static int skip_entry(const char *name) {
+  return strcmp(name, ".") == 0 || strcmp(name, "..") == 0 ||
+         strcmp(name, "node_modules") == 0 || strcmp(name, ".git") == 0 ||
+         strcmp(name, "dist") == 0;
+}
+
+static void emit_file(const char *root, const char *path,
+                      void (*cb)(const char *, const char *, void *), void *ud) {
+  size_t rl = strlen(root);
+  const char *p = path;
+  if (strncmp(path, root, rl) == 0) {
+    p = path + rl;
+    while (*p == '/' || *p == '\\') p++;
+  }
+  char *rel = strdup(p);
+  if (!rel) return;
+  for (char *q = rel; *q; q++) if (*q == '\\') *q = '/';
+  cb(path, rel, ud);
+  free(rel);
+}
+
+static int has_cord_extension(const char *name) {
+  size_t n = strlen(name);
+  if (n <= 5) return 0;
 #ifdef _WIN32
-static void walk_cord_rec(const char *root, const char *dir, int depth,
-                          void (*cb)(const char *abs, const char *rel, void *ud),
+  return _stricmp(name + n - 5, ".cord") == 0;
+#else
+  return strcmp(name + n - 5, ".cord") == 0;
+#endif
+}
+
+#ifdef _WIN32
+static void walk_cord_rec(const char *root, const char *dir,
+                          void (*cb)(const char *, const char *, void *),
                           void *ud) {
-  if (depth > 16 || !root || !dir || !cb) return;
-  char pattern[4096];
-  snprintf(pattern, sizeof(pattern), "%s\\*", dir);
+  char *pattern = fs_join(dir, "*");
+  if (!pattern) return;
   WIN32_FIND_DATAA fd;
   HANDLE h = FindFirstFileA(pattern, &fd);
+  free(pattern);
   if (h == INVALID_HANDLE_VALUE) return;
   do {
-    if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0 ||
-        strcmp(fd.cFileName, "node_modules") == 0 ||
-        strcmp(fd.cFileName, ".git") == 0 || strcmp(fd.cFileName, "dist") == 0)
-      continue;
-    char path[4096];
-    snprintf(path, sizeof(path), "%s\\%s", dir, fd.cFileName);
-    if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-      walk_cord_rec(root, path, depth + 1, cb, ud);
-    } else {
-      size_t n = strlen(fd.cFileName);
-      if (n > 5 && (_stricmp(fd.cFileName + n - 5, ".cord") == 0)) {
-        char rel[512];
-        size_t rl = strlen(root);
-        const char *p = path;
-        if (strncmp(path, root, rl) == 0) {
-          p = path + rl;
-          while (*p == '\\' || *p == '/') p++;
-        }
-        size_t i = 0;
-        for (; p[i] && i + 1 < sizeof(rel); i++)
-          rel[i] = (p[i] == '\\') ? '/' : p[i];
-        rel[i] = '\0';
-        cb(path, rel, ud);
-      }
-    }
+    if (skip_entry(fd.cFileName) ||
+        (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+    char *path = fs_join(dir, fd.cFileName);
+    if (!path) continue;
+    if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+      walk_cord_rec(root, path, cb, ud);
+    else if (has_cord_extension(fd.cFileName))
+      emit_file(root, path, cb, ud);
+    free(path);
   } while (FindNextFileA(h, &fd));
   FindClose(h);
 }
 #else
-static void walk_cord_rec(const char *root, const char *dir, int depth,
-                          void (*cb)(const char *abs, const char *rel, void *ud),
+static void walk_cord_rec(const char *root, const char *dir,
+                          void (*cb)(const char *, const char *, void *),
                           void *ud) {
-  if (depth > 16 || !root || !dir || !cb) return;
   DIR *d = opendir(dir);
   if (!d) return;
   struct dirent *ent;
   while ((ent = readdir(d)) != NULL) {
-    if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0 ||
-        strcmp(ent->d_name, "node_modules") == 0 ||
-        strcmp(ent->d_name, ".git") == 0 || strcmp(ent->d_name, "dist") == 0)
-      continue;
-    char path[4096];
-    snprintf(path, sizeof(path), "%s/%s", dir, ent->d_name);
+    if (skip_entry(ent->d_name)) continue;
+    char *path = fs_join(dir, ent->d_name);
+    if (!path) continue;
     struct stat sb;
-    if (stat(path, &sb) != 0) continue;
-    if (S_ISDIR(sb.st_mode)) {
-      walk_cord_rec(root, path, depth + 1, cb, ud);
-    } else {
-      size_t n = strlen(ent->d_name);
-      if (n > 5 && strcmp(ent->d_name + n - 5, ".cord") == 0) {
-        char rel[512];
-        size_t rl = strlen(root);
-        const char *p = path;
-        if (strncmp(path, root, rl) == 0) {
-          p = path + rl;
-          while (*p == '/') p++;
-        }
-        snprintf(rel, sizeof(rel), "%s", p);
-        cb(path, rel, ud);
-      }
+    if (lstat(path, &sb) == 0) {
+      if (S_ISDIR(sb.st_mode))
+        walk_cord_rec(root, path, cb, ud);
+      else if (S_ISREG(sb.st_mode) && has_cord_extension(ent->d_name))
+        emit_file(root, path, cb, ud);
     }
+    free(path);
   }
   closedir(d);
 }
@@ -88,8 +88,6 @@ static void walk_cord_rec(const char *root, const char *dir, int depth,
 void fs_walk_cord(const char *root,
                   void (*cb)(const char *abs, const char *rel, void *ud),
                   void *ud) {
-  if (fs_memory_is_mounted()) return;
-  if (!root || !cb) return;
-  walk_cord_rec(root, root, 0, cb, ud);
+  if (fs_memory_is_mounted() || !root || !*root || !cb) return;
+  walk_cord_rec(root, root, cb, ud);
 }
-

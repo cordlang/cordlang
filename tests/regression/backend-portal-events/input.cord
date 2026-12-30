@@ -1,0 +1,7 @@
+def App
+  state count=0
+  col
+    input text @keydown=setCount(count+1)
+    p "Count:#{count}"
+    portal to=document.body
+      p "Portal content"

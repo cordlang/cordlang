@@ -20,18 +20,8 @@ int preview_service_run(const char *project_dir, int open_browser) {
     return 1;
   }
 
-  {
-    CompileResult probe = compiler_parse_project(ctx->entry_abs);
-    if (!probe.ok || !probe.ast) {
-      fprintf(stderr, "Error: %s\n",
-              probe.error ? probe.error : "el proyecto no compila");
-      compiler_result_free(&probe);
-      preview_ctx_free(ctx);
-      free(ctx);
-      return 1;
-    }
-    compiler_result_free(&probe);
-  }
+  /* Serve even if the current source has parse errors; the browser's
+   * structured error overlay and watcher allow the user to repair it. */
 
   term_info("serving %s", ctx->entry_url);
   fflush(stdout);

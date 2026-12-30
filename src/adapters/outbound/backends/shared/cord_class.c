@@ -6,18 +6,21 @@
  */
 #include "adapters/outbound/backends/shared/cord_class.h"
 #include "adapters/outbound/backends/shared/theme_css.h"
+#include "application/ports/fs_port.h"
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int cord_looks_like_number(const char *s) {
   if (!s || !*s) return 0;
   const char *p = s;
   if (*p == '-' || *p == '+') p++;
-  int digits = 0;
+  int digits = 0, dot = 0;
   while (*p) {
     if (isdigit((unsigned char)*p)) digits++;
-    else if (*p != '.') return 0;
+    else if (*p == '.' && !dot) dot = 1;
+    else return 0;
     p++;
   }
   return digits > 0;
@@ -106,4 +109,87 @@ const char *cord_html_tag_for(const char *tag) {
   if (strcmp(tag, "motion") == 0 || strcmp(tag, "Motion") == 0) return "CordMotion";
   if (strcmp(tag, "chart") == 0 || strcmp(tag, "Chart") == 0) return "CordChart";
   return tag;
+}
+
+const char *cord_input_type(const IrNode *node) {
+  if (!node || !node->name) return NULL;
+  if (!strcmp(node->name, "checkbox") || !strcmp(node->name, "radio"))
+    return node->name;
+  if (strcmp(node->name, "input")) return NULL;
+  const char *explicit_type = ir_attr(node, "type");
+  if (explicit_type) return explicit_type;
+  static const char *const shorthands[] = {
+      "text", "email", "password", "search", "number", NULL};
+  for (size_t i = 0; i < node->n_kids; i++) {
+    const IrNode *a = node->kids[i];
+    if (!a || a->kind != IR_ATTR || !a->name || !cord_attr_is_true(a->value))
+      continue;
+    for (int j = 0; shorthands[j]; j++)
+      if (!strcmp(a->name, shorthands[j])) return shorthands[j];
+  }
+  return NULL;
+}
+
+char *cord_markup_escape_dup(const char *value) {
+  const char *s = value ? value : "";
+  /* Entities max six bytes and keep literal braces safe in Svelte markup. */
+  size_t len = strlen(s);
+  if (len > ((size_t)-1 - 1) / 6) return NULL;
+  char *copy = malloc(len * 6 + 1);
+  if (!copy) return NULL;
+  char *out = copy;
+  for (; *s; s++) {
+    const char *rep = NULL;
+    switch (*s) {
+    case '&': rep = "&amp;"; break;
+    case '<': rep = "&lt;"; break;
+    case '>': rep = "&gt;"; break;
+    case '"': rep = "&quot;"; break;
+    case '\'': rep = "&#39;"; break;
+    case '{': rep = "&#123;"; break;
+    case '}': rep = "&#125;"; break;
+    default: *out++ = *s; break;
+    }
+    if (rep) {
+      size_t n = strlen(rep);
+      memcpy(out, rep, n);
+      out += n;
+    }
+  }
+  *out = 0;
+  return copy;
+}
+
+static int same_source(const char *a, const char *b) {
+  if (!a || !b) return 1;
+  for (; *a && *b; a++, b++) {
+    char ca = *a == '\\' ? '/' : *a, cb = *b == '\\' ? '/' : *b;
+#ifdef _WIN32
+    ca = (char)tolower((unsigned char)ca);
+    cb = (char)tolower((unsigned char)cb);
+#endif
+    if (ca != cb) return 0;
+  }
+  return *a == *b;
+}
+
+IrNode *cord_entry_component(IrProgram *ir) {
+  if (!ir || !ir->root) return NULL;
+  IrNode *best = NULL;
+  int best_score = 0;
+  char *entry_path = fs_norm_path(ir->entry_file);
+  for (size_t i = 0; i < ir->root->n_kids; i++) {
+    IrNode *d = ir->root->kids[i];
+    if (!d || d->kind != IR_COMPONENT || !d->name) continue;
+    int score = same_source(ir_attr(d, "__file__"), entry_path ? entry_path : ir->entry_file) ? 4 : 1;
+    size_t len = strlen(d->name);
+    if (!strcmp(d->name, "App") || !strcmp(d->name, "CordApp")) score += 2;
+    else if (len >= 4 && !strcmp(d->name + len - 4, "Page")) score += 1;
+    if (score > best_score) {
+      best = d;
+      best_score = score;
+    }
+  }
+  free(entry_path);
+  return best;
 }

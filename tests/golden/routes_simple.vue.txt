@@ -11,7 +11,7 @@
   <p class="text-muted">
     Welcome home.
   </p>
-  <router-link :to="/about">
+  <router-link to="/about">
     Go to About
   </router-link>
 </div>
@@ -30,7 +30,7 @@
   <p class="text-muted">
     About this app.
   </p>
-  <router-link :to="/">
+  <router-link to="/">
     Back home
   </router-link>
 </div>
@@ -49,10 +49,10 @@
     </h1>
     <nav>
       <div class="flex flex-row gap-16 flex items-center justify-center">
-        <router-link :to="/">
+        <router-link to="/">
           Home
         </router-link>
-        <router-link :to="/about">
+        <router-link to="/about">
           About
         </router-link>
       </div>

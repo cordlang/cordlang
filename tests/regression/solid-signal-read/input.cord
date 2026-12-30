@@ -1,0 +1,19 @@
+def Helper
+  p "helper"
+
+def App
+  props items
+  state visible=true,count=0,name="Hi"
+  computed doubled=count*2
+  col
+    p "Count #{count}"
+    p=count
+    p=doubled
+    input text bind=name placeholder="Say \"hi\""
+    btn "Change" @click=setName("name")
+    if visible
+      p "show"
+    else
+      p "hide"
+    for row in items key=row.id
+      p "#{row.name}"

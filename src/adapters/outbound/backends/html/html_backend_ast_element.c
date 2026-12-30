@@ -109,11 +109,9 @@ void htmlb_gen_element(StrBuf *sb, Node *node, int depth) {
       if (!htmlb_is_safe_js_ident(event)) continue;
       /* escape single quotes in handler name for JS string */
       htmlb_sb_appendf(sb, " on%s=\"clPreviewHandler('", event);
-      for (const char *p = handler; *p; p++) {
-        if (*p == '\'' || *p == '\\') htmlb_sb_append(sb, "\\");
-        char c[2] = {*p, 0};
-        if (*p != '\n' && *p != '\r') htmlb_sb_append(sb, c);
-      }
+      char *escaped = js_escape_sq_dup(handler);
+      htmlb_html_escape_append(sb, escaped ? escaped : "");
+      free(escaped);
       htmlb_sb_append(sb, "', event)\"");
     }
   }

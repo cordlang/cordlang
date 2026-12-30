@@ -15,7 +15,23 @@ static int file_nonempty(const char *path) {
   char *b = fs_read_file(path, &len);
   if (!b) return 0;
   free(b);
-  return len > 64;
+  return len > 0;
+}
+
+int font_cache_valid_woff2(const char *path) {
+  size_t len = 0;
+  char *data = fs_read_file(path, &len);
+  if (!data) return 0;
+  /* WOFF2 header is 48 bytes and starts with "wOF2"; its encoded length must
+   * match the actual download, never cache an HTML error or a partial file. */
+  unsigned long header_len = 0;
+  if (len >= 48) {
+    for (int i = 8; i < 12; i++)
+      header_len = (header_len << 8) | (unsigned char)data[i];
+  }
+  int valid = len >= 48 && memcmp(data, "wOF2", 4) == 0 && header_len == len;
+  free(data);
+  return valid;
 }
 
 static void url_encode_family(const char *family, char *out, size_t n) {
@@ -44,17 +60,15 @@ static int extract_woff2_url(const char *css, char *url, size_t n) {
     while (*end && *end != ')' && *end != '"' && *end != '\'' && *end != ' ')
       end++;
     size_t len = (size_t)(end - p);
-    if (len > 12 && len + 1 < n && strstr(p, "woff2") != NULL) {
+    if (len < n && len >= sizeof("https://fonts.gstatic.com/") - 1 + 5 &&
+        strncmp(p, "https://fonts.gstatic.com/", sizeof("https://fonts.gstatic.com/") - 1) == 0 &&
+        memcmp(end - 5, "woff2", 5) == 0) {
       memcpy(url, p, len);
       url[len] = '\0';
       return 0;
     }
-    if (len > 12 && len + 1 < n && strncmp(p, "http", 4) == 0) {
-      /* Prefer any gstatic url if woff2 token not in path fragment yet */
-      memcpy(url, p, len);
-      url[len] = '\0';
-      if (strstr(url, "gstatic") || strstr(url, "fonts")) return 0;
-    }
+    /* Do not confuse an earlier URL with a later URL's woff2 extension. */
+    p = end;
   }
   return -1;
 }
@@ -63,16 +77,19 @@ static int curl_download(const char *url, const char *out_path,
                          const char *user_agent) {
   if (!url || !out_path) return -1;
 #ifdef _WIN32
-  char *argv[] = {"curl.exe", "-fsSL", "-A", (char *)user_agent, "-o",
+  char *argv[] = {"curl.exe", "-fsSL", "--proto", "=https", "--proto-redir", "=https",
+                  "--connect-timeout", "10", "--max-time", "60", "-A", (char *)user_agent, "-o",
                   (char *)out_path, (char *)url, NULL};
 #else
-  char *argv[] = {"curl", "-fsSL", "-A", (char *)user_agent, "-o",
+  char *argv[] = {"curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https",
+                  "--connect-timeout", "10", "--max-time", "60", "-A", (char *)user_agent, "-o",
                   (char *)out_path, (char *)url, NULL};
 #endif
   int rc = process_run(NULL, argv, 1);
   if (rc != 0) {
     /* Retry without .exe on Windows / bare curl */
-    char *argv2[] = {"curl", "-fsSL", "-A", (char *)user_agent, "-o",
+    char *argv2[] = {"curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https",
+                  "--connect-timeout", "10", "--max-time", "60", "-A", (char *)user_agent, "-o",
                      (char *)out_path, (char *)url, NULL};
     rc = process_run(NULL, argv2, 1);
   }
@@ -105,12 +122,13 @@ int font_cache_ensure(const char *family, int weight, char *out_path,
     return -1;
   }
 
-  if (file_nonempty(path)) {
-    snprintf(out_path, out_sz, "%s", path);
+  if (font_cache_valid_woff2(path)) {
+    int fits = strlen(path) < out_sz;
+    if (fits) snprintf(out_path, out_sz, "%s", path);
     free(path);
     free(dir);
     free(clean);
-    return 0;
+    return fits ? 0 : -1;
   }
 
   /* Fetch CSS face list from Google Fonts CSS API, then the WOFF2. */
@@ -164,7 +182,8 @@ int font_cache_ensure(const char *family, int weight, char *out_path,
   }
   free(css);
 
-  if (curl_download(woff_url, path, FONT_UA) != 0) {
+  if (curl_download(woff_url, path, FONT_UA) != 0 || !font_cache_valid_woff2(path)) {
+    remove(path);
     fprintf(stderr, "cordlang font: download failed for \"%s\" %d\n", clean,
             weight);
     free(path);
@@ -173,10 +192,11 @@ int font_cache_ensure(const char *family, int weight, char *out_path,
     return -1;
   }
 
-  snprintf(out_path, out_sz, "%s", path);
+  int fits = strlen(path) < out_sz;
+  if (fits) snprintf(out_path, out_sz, "%s", path);
   free(path);
   free(dir);
   free(clean);
-  return 0;
+  return fits ? 0 : -1;
 }
 

@@ -142,7 +142,7 @@ void react_ir_emit_jsx_value(StrBuf *sb, const char *val, int force_expr) {
       return;
     }
   }
-  char *esc = js_escape_dq_dup(val);
+  char *esc = cord_markup_escape_dup(val);
   react_ir_sb_appendf(sb, "\"%s\"", esc ? esc : "");
   free(esc);
 }
@@ -164,4 +164,50 @@ void react_ir_emit_js_literal(StrBuf *sb, const char *val) {
 void react_ir_collect_classes_ir(char *classes, size_t classes_sz, IrNode *node,
                                const char *base_class) {
   cord_collect_classes(classes, classes_sz, node, base_class);
+}
+
+
+/* React's synthetic event props use canonical camel case rather than the
+ * lowercase DOM event name. Merely uppercasing the first character drops
+ * keyboard/mouse/pointer handlers at runtime. */
+void react_ir_event_name(const char *event, char *out, size_t size) {
+  static const struct { const char *dom, *react; } names[] = {
+      {"keydown", "KeyDown"}, {"keyup", "KeyUp"}, {"keypress", "KeyPress"},
+      {"dblclick", "DoubleClick"}, {"doubleclick", "DoubleClick"},
+      {"mousedown", "MouseDown"}, {"mouseup", "MouseUp"},
+      {"mousemove", "MouseMove"}, {"mouseenter", "MouseEnter"},
+      {"mouseleave", "MouseLeave"}, {"mouseover", "MouseOver"},
+      {"mouseout", "MouseOut"}, {"contextmenu", "ContextMenu"},
+      {"touchstart", "TouchStart"}, {"touchmove", "TouchMove"},
+      {"touchend", "TouchEnd"}, {"touchcancel", "TouchCancel"},
+      {"pointerdown", "PointerDown"}, {"pointerup", "PointerUp"},
+      {"pointermove", "PointerMove"}, {"pointerenter", "PointerEnter"},
+      {"pointerleave", "PointerLeave"}, {"pointerover", "PointerOver"},
+      {"pointerout", "PointerOut"}, {"pointercancel", "PointerCancel"},
+      {"gotpointercapture", "GotPointerCapture"},
+      {"lostpointercapture", "LostPointerCapture"},
+      {"dragstart", "DragStart"}, {"dragend", "DragEnd"},
+      {"dragenter", "DragEnter"}, {"dragleave", "DragLeave"},
+      {"dragover", "DragOver"}, {"beforeinput", "BeforeInput"},
+      {"compositionstart", "CompositionStart"}, {"compositionend", "CompositionEnd"},
+      {"compositionupdate", "CompositionUpdate"},
+      {"animationstart", "AnimationStart"}, {"animationend", "AnimationEnd"},
+      {"animationiteration", "AnimationIteration"}, {"transitionend", "TransitionEnd"},
+      {"focusin", "Focus"}, {"focusout", "Blur"},
+      {"canplay", "CanPlay"}, {"canplaythrough", "CanPlayThrough"},
+      {"durationchange", "DurationChange"}, {"loadeddata", "LoadedData"},
+      {"loadedmetadata", "LoadedMetadata"}, {"loadstart", "LoadStart"},
+      {"ratechange", "RateChange"}, {"timeupdate", "TimeUpdate"},
+      {"volumechange", "VolumeChange"}, {NULL, NULL}};
+  if (!event || !*event) {
+    snprintf(out, size, "onEvent");
+    return;
+  }
+  for (int i = 0; names[i].dom; i++) {
+    if (!strcmp(event, names[i].dom)) {
+      snprintf(out, size, "on%s", names[i].react);
+      return;
+    }
+  }
+  snprintf(out, size, "on%c%s", (char)toupper((unsigned char)event[0]), event + 1);
 }

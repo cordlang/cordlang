@@ -2,6 +2,7 @@
 
 Lexer *lexer_create(const char *source, size_t source_len) {
   Lexer *lexer = calloc(1, sizeof(Lexer));
+  if (!lexer) return NULL;
   lexer->source = source;
   lexer->source_len = source_len;
   lexer->pos = 0;
@@ -13,6 +14,10 @@ Lexer *lexer_create(const char *source, size_t source_len) {
   lexer->tokens = calloc(lexer->tokens_cap, sizeof(Token));
   lexer->indent_cap = 64;
   lexer->indent_stack = calloc(lexer->indent_cap, sizeof(int));
+  if (!lexer->tokens || !lexer->indent_stack) {
+    lexer_destroy(lexer);
+    return NULL;
+  }
   lexer->indent_stack[lexer->indent_len++] = 0;
   return lexer;
 }
@@ -53,7 +58,9 @@ static int current_indent(Lexer *lexer) {
     lexer_advance_char(lexer);
   }
 
-  if (lexer_peek_char(lexer) == '\n' || lexer_peek_char(lexer) == '\r' || lexer_peek_char(lexer) == '\0' || lexer_peek_char(lexer) == '#') {
+  if (lexer_peek_char(lexer) == '\n' || lexer_peek_char(lexer) == '\r' || lexer_peek_char(lexer) == '\0' || lexer_peek_char(lexer) == '#' ||
+      (lexer_peek_char(lexer) == '/' && lexer->pos + 1 < lexer->source_len &&
+       lexer->source[lexer->pos + 1] == '/')) {
     lexer->pos = saved_pos;
     lexer->line = saved_line;
     lexer->col = saved_col;
@@ -68,7 +75,7 @@ static int current_indent(Lexer *lexer) {
 void lexer_tokenize(Lexer *lexer) {
   int at_line_start = 1;
 
-  while (lexer->pos < lexer->source_len) {
+  while (!lexer->had_error && lexer->pos < lexer->source_len) {
     char c = lexer_peek_char(lexer);
 
     if (at_line_start) {
@@ -76,12 +83,31 @@ void lexer_tokenize(Lexer *lexer) {
       if (indent >= 0) {
         int current = lexer->indent_stack[lexer->indent_len - 1];
         if (indent > current) {
+          /* Bound recursive parser/codegen nesting and grow the indent stack safely. */
+          if (lexer->indent_len >= 256) {
+            lexer_fail(lexer, "maximum indentation nesting exceeded", lexer->line, 1);
+            break;
+          }
+          if (lexer->indent_len == lexer->indent_cap) {
+            size_t cap = lexer->indent_cap * 2;
+            int *stack = realloc(lexer->indent_stack, cap * sizeof(*stack));
+            if (!stack) {
+              lexer_fail(lexer, "out of memory tracking indentation", lexer->line, 1);
+              break;
+            }
+            lexer->indent_stack = stack;
+            lexer->indent_cap = cap;
+          }
           lexer->indent_stack[lexer->indent_len++] = indent;
           lexer_emit_token(lexer, TOKEN_INDENT, NULL, 0);
         } else if (indent < current) {
           while (lexer->indent_len > 1 && indent < lexer->indent_stack[lexer->indent_len - 1]) {
             lexer->indent_len--;
             lexer_emit_token(lexer, TOKEN_DEDENT, NULL, 0);
+          }
+          if (indent != lexer->indent_stack[lexer->indent_len - 1]) {
+            lexer_fail(lexer, "inconsistent indentation", lexer->line, 1);
+            break;
           }
         }
         at_line_start = 0;
@@ -91,6 +117,10 @@ void lexer_tokenize(Lexer *lexer) {
 
     c = lexer_peek_char(lexer);
 
+    if (c == '\0') {
+      lexer_fail(lexer, "NUL byte in source", lexer->line, lexer->col);
+      break;
+    }
     if (c == '\n') {
       lexer_advance_char(lexer);
       lexer_emit_token(lexer, TOKEN_NEWLINE, NULL, 0);
@@ -211,14 +241,14 @@ void lexer_tokenize(Lexer *lexer) {
       continue;
     }
 
-    if (isdigit(c)) {
+    if (isdigit((unsigned char)c)) {
       lexer_advance_char(lexer);
       Token t = lexer_read_number_or_id(lexer);
       lexer_emit_token(lexer, t.type, t.start, t.len);
       continue;
     }
 
-    if (isalpha(c) || c == '_') {
+    if (isalpha((unsigned char)c) || c == '_') {
       lexer_advance_char(lexer);
       Token t = lexer_read_identifier(lexer);
       lexer_emit_token(lexer, t.type, t.start, t.len);
@@ -232,12 +262,12 @@ void lexer_tokenize(Lexer *lexer) {
     lexer_advance_char(lexer);
   }
 
-  while (lexer->indent_len > 1) {
+  while (!lexer->had_error && lexer->indent_len > 1) {
     lexer->indent_len--;
     lexer_emit_token(lexer, TOKEN_DEDENT, NULL, 0);
   }
 
-  lexer_emit_token(lexer, TOKEN_EOF, NULL, 0);
+  if (!lexer->had_error) lexer_emit_token(lexer, TOKEN_EOF, NULL, 0);
   lexer->token_pos = 0;
 }
 Token lexer_next(Lexer *lexer) {

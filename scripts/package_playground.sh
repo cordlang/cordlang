@@ -18,6 +18,7 @@ for f in index.html cordlang.js cordlang.wasm README.md; do
 done
 
 mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 ZIP="$OUT_DIR/cordlang-playground.zip"
 rm -f "$ZIP"
 (

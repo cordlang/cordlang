@@ -19,7 +19,7 @@ void solid_ir_gen_ir_element(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
   if (strcmp(tag, "link") == 0) {
     if (ctx && ctx->use_router) {
       use_link = 1;
-      html_tag = "Link";
+      html_tag = "A";
     }
   }
 
@@ -45,7 +45,10 @@ void solid_ir_gen_ir_element(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
   {
     char *cls = classes;
     while (*cls == ' ') cls++;
-    if (*cls) solid_ir_sb_appendf(sb, " class=\"%s\"", cls);
+    if (*cls) {
+      solid_ir_sb_append(sb, " class=");
+      solid_ir_emit_jsx_attr_string(sb, cls);
+    }
   }
 
   solid_ir_gen_solid_dom_attributes(sb, node, tag, html_tag, use_link,
@@ -167,7 +170,9 @@ void solid_ir_gen_ir_element(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
         strcmp(v, "style") == 0)
       continue;
     solid_ir_sb_indent(sb, depth + 1);
-    solid_ir_sb_appendf(sb, "{%s}\n", v);
+    solid_ir_sb_append(sb, "{");
+    solid_ir_solid_emit_expr(sb, v, ctx);
+    solid_ir_sb_append(sb, "}\n");
   }
 
   solid_ir_gen_ir_children(sb, node, depth + 1, ctx);
@@ -184,32 +189,38 @@ void solid_ir_gen_ir_children(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) 
     if (child->kind == IR_FOR) {
       const char *var = child->name ? child->name : "item";
       const char *list = child->value ? child->value : "items";
-      const char *key_expr = "idx";
-      for (size_t j = 0; j < child->n_kids; j++) {
-        IrNode *ch = child->kids[j];
-        if (ch->kind == IR_ATTR && ch->name && strcmp(ch->name, "key") == 0 &&
-            ch->value) {
-          key_expr = ch->value;
-          break;
+      solid_ir_sb_indent(sb, depth);
+      solid_ir_sb_append(sb, "{(");
+      solid_ir_solid_emit_expr(sb, list, ctx);
+      solid_ir_sb_appendf(sb, " || []).map((%s, idx) => (\n", var);
+      solid_ir_sb_indent(sb, depth + 1);
+      solid_ir_sb_append(sb, "<>\n");
+      /* The loop's local variable shadows a same-named outer signal. */
+      int shadow = -1;
+      char saved[64];
+      if (ctx) {
+        for (int si = 0; si < ctx->n_signals; si++) {
+          if (strcmp(ctx->signals[si], var) == 0) {
+            shadow = si;
+            memcpy(saved, ctx->signals[si], sizeof(saved));
+            ctx->signals[si][0] = '\0';
+            break;
+          }
         }
       }
-      solid_ir_sb_indent(sb, depth);
-      solid_ir_sb_appendf(sb, "{(%s || []).map((%s, idx) => (\n", list, var);
-      solid_ir_sb_indent(sb, depth + 1);
-      solid_ir_sb_appendf(sb, "<Fragment key={%s}>\n", key_expr);
       solid_ir_gen_ir_children(sb, child, depth + 2, ctx);
+      if (shadow >= 0) memcpy(ctx->signals[shadow], saved, sizeof(saved));
       solid_ir_sb_indent(sb, depth + 1);
-      solid_ir_sb_append(sb, "</Fragment>\n");
+      solid_ir_sb_append(sb, "</>\n");
       solid_ir_sb_indent(sb, depth);
       solid_ir_sb_append(sb, "))}\n");
     } else if (child->kind == IR_IF) {
       const char *cond = child->value ? child->value : "true";
       IrNode *otherwise = ir_else_for(node, i);
       solid_ir_sb_indent(sb, depth);
-      if (otherwise)
-        solid_ir_sb_appendf(sb, "{%s ? (\n", cond);
-      else
-        solid_ir_sb_appendf(sb, "{%s && (\n", cond);
+      solid_ir_sb_append(sb, "{");
+      solid_ir_solid_emit_expr(sb, cond, ctx);
+      solid_ir_sb_append(sb, otherwise ? " ? (\n" : " && (\n");
       solid_ir_sb_indent(sb, depth + 1);
       solid_ir_sb_append(sb, "<>\n");
       solid_ir_gen_ir_children(sb, child, depth + 2, ctx);
@@ -233,7 +244,7 @@ void solid_ir_gen_ir_children(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) 
     } else if (child->kind == IR_SLOT) {
       solid_ir_sb_indent(sb, depth);
       if (ctx && ctx->is_layout) {
-        solid_ir_sb_append(sb, "<Outlet />\n");
+        solid_ir_sb_append(sb, "{__cordLayoutProps.children}\n");
         if (ctx) ctx->use_router = 1;
       } else {
         solid_ir_sb_append(sb, "{children}\n");

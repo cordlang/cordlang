@@ -1,7 +1,14 @@
 #include "application/preview/preview_internal.h"
 
  int path_has_dotdot(const char *p) {
-  return p && (strstr(p, "..") != NULL);
+  if (!p) return 0;
+  for (const char *s = p; *s; ) {
+    while (*s == '/' || *s == '\\') s++;
+    const char *start = s;
+    while (*s && *s != '/' && *s != '\\') s++;
+    if (s - start == 2 && start[0] == '.' && start[1] == '.') return 1;
+  }
+  return 0;
 }
 
  int same_file(const char *a, const char *b) {
@@ -45,7 +52,7 @@
 
   char *abs = fs_join(ctx->root, rel);
   if (!abs) return -1;
-  if (!fs_exists(abs) || fs_is_dir(abs)) {
+  if (!fs_exists(abs) || fs_is_dir(abs) || !fs_path_within(ctx->root, abs)) {
     free(abs);
     return respond_not_found(out, path);
   }
@@ -95,7 +102,9 @@
 
   char export_name[128];
   export_name[0] = '\0';
-  if (!is_entry) {
+  if (is_entry) {
+    compiler_wrap_entry_body(r.ast->root, abs);
+  } else {
     char *en = compiler_module_export_name(rel, NULL);
     if (en) {
       snprintf(export_name, sizeof(export_name), "%s", en);

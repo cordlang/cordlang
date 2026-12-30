@@ -1,6 +1,6 @@
 #include "adapters/outbound/backends/vue/vue_ir_internal.h"
 
-void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
+void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int use_router) {
   const char *tag = node->name ? node->name : "div";
 
   if (strcmp(tag, "slot") == 0 || node->kind == IR_SLOT) {
@@ -10,7 +10,7 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
   }
 
   if (strcmp(tag, "provide") == 0) {
-    vue_gen_children_ir(sb, node, depth, is_layout);
+    vue_gen_children_ir(sb, node, depth, use_router);
     return;
   }
 
@@ -26,7 +26,12 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
             !(c->name[0] == '_' && c->name[1] == '_')) {
           if (vue_is_style_attr(c->name) && strcmp(c->name, "size") != 0)
             continue;
-          if (c->value && (irw_looks_number(c->value) || irw_looks_bool(c->value) ||
+          if ((!strcmp(c->name, "name") || !strcmp(c->name, "type")) &&
+              c->value && !irw_looks_number(c->value) && !irw_looks_bool(c->value) &&
+              !strchr(c->value, '.')) {
+            vue_sb_appendf(sb, " %s=", c->name);
+            vue_emit_vue_prop_value(sb, c->value);
+          } else if (c->value && (irw_looks_number(c->value) || irw_looks_bool(c->value) ||
               vue_looks_like_js_expr(c->value))) {
             vue_sb_appendf(sb, " :%s=", c->name);
             vue_emit_vue_prop_value(sb, c->value);
@@ -44,7 +49,7 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
         return;
       }
       vue_sb_append(sb, ">\n");
-      vue_gen_children_ir(sb, node, depth + 1, is_layout);
+      vue_gen_children_ir(sb, node, depth + 1, use_router);
       vue_sb_indent(sb, depth);
       vue_sb_appendf(sb, "</%s>\n", bridge);
       return;
@@ -66,7 +71,9 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       if (c->kind == IR_ATTR && c->name && !vue_is_style_attr(c->name) &&
           !(c->name[0] == '_' && c->name[1] == '_')) {
         if (c->value && (irw_looks_number(c->value) || irw_looks_bool(c->value) ||
-            vue_looks_like_js_expr(c->value))) {
+            (vue_looks_like_js_expr(c->value) &&
+             (strchr(c->value, '.') || islower((unsigned char)c->value[0]) ||
+              c->value[0] == '_')))) {
           vue_sb_appendf(sb, " :%s=", c->name);
           vue_emit_vue_prop_value(sb, c->value);
         } else {
@@ -90,7 +97,7 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       return;
     }
     vue_sb_append(sb, ">\n");
-    vue_gen_children_ir(sb, node, depth + 1, is_layout);
+    vue_gen_children_ir(sb, node, depth + 1, use_router);
     vue_sb_indent(sb, depth);
     vue_sb_appendf(sb, "</%s>\n", tag);
     return;
@@ -98,12 +105,19 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
 
   const char *html = irw_html_tag(tag);
   if (!html) {
-    vue_gen_children_ir(sb, node, depth, is_layout);
+    vue_gen_children_ir(sb, node, depth, use_router);
     return;
   }
-  if (strcmp(tag, "link") == 0) html = "router-link";
+  const char *link_target = NULL;
+  if (!strcmp(tag, "link")) {
+    link_target = ir_attr(node, "to");
+    if (!link_target) link_target = ir_attr(node, "href");
+    if (!link_target || !url_href_is_safe(link_target)) link_target = "/";
+    if (use_router && link_target[0] == '/' && link_target[1] != '/') html = "router-link";
+  }
 
-  int self_close = (strcmp(html, "img") == 0 || strcmp(html, "input") == 0);
+  int self_close = irw_is_void_html(html);
+  const char *input_type = cord_input_type(node);
   vue_sb_indent(sb, depth);
   vue_sb_appendf(sb, "<%s", html);
 
@@ -113,24 +127,16 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
     char *cls = classes;
     while (*cls == ' ') cls++;
     if (*cls) {
-      char *esc = js_escape_dq_dup(cls);
+      char *esc = cord_markup_escape_dup(cls);
       vue_sb_appendf(sb, " class=\"%s\"", esc ? esc : "");
       free(esc);
     }
   }
 
-  if (strcmp(tag, "link") == 0) {
-    const char *to = "/";
-    for (size_t i = 0; i < node->n_kids; i++) {
-      IrNode *c = node->kids[i];
-      if (c->kind == IR_ATTR && c->name &&
-          (strcmp(c->name, "to") == 0 || strcmp(c->name, "href") == 0) &&
-          c->value)
-        to = c->value;
-    }
-    if (!url_href_is_safe(to)) to = "/";
-    char *esc = js_escape_dq_dup(to);
-    vue_sb_appendf(sb, " :to=\"%s\"", esc ? esc : "/");
+  if (link_target) {
+    char *esc = cord_markup_escape_dup(link_target);
+    vue_sb_appendf(sb, " %s=\"%s\"",
+        !strcmp(html, "router-link") ? "to" : "href", esc ? esc : "/");
     free(esc);
   }
 
@@ -139,7 +145,7 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
     if (c->kind != IR_ATTR || !c->name) continue;
     if (c->name[0] == '_' && c->name[1] == '_') continue;
     if (!strcmp(c->name, "required") || !strcmp(c->name, "disabled") ||
-        !strcmp(c->name, "readonly")) {
+        !strcmp(c->name, "readonly") || !strcmp(c->name, "checked")) {
       if (vue_attr_is_true(c)) vue_sb_appendf(sb, " %s", c->name);
       continue;
     }
@@ -174,7 +180,7 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
          strcmp(c->name, "xs") == 0 || strcmp(c->name, "required") == 0 ||
          strcmp(c->name, "disabled") == 0 || strcmp(c->name, "text") == 0 ||
          strcmp(c->name, "email") == 0 || strcmp(c->name, "password") == 0 ||
-         strcmp(c->name, "search") == 0))
+         strcmp(c->name, "search") == 0 || strcmp(c->name, "number") == 0))
       continue;
     if (strcmp(c->name, "bind") == 0 && c->value) {
       vue_sb_appendf(sb, " v-model=\"%s\"", c->value);
@@ -195,46 +201,31 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
       continue;
     }
     if (strcmp(c->name, "action") == 0 && c->value) {
-      vue_sb_appendf(sb, " onsubmit={%s}", c->value);
+      vue_sb_appendf(sb, " @submit.prevent=\"%s\"", c->value);
       continue;
     }
     if (vue_is_vue_directive_attr(c->name) && c->value) {
       vue_emit_vue_directive(sb, c->name, c->value);
       continue;
     }
+    if (!strcmp(c->name, "type") && (!strcmp(tag, "checkbox") || !strcmp(tag, "radio"))) continue;
     if (strcmp(c->name, "src") == 0 || strcmp(c->name, "alt") == 0 ||
         strcmp(c->name, "placeholder") == 0 || strcmp(c->name, "type") == 0 ||
         strcmp(c->name, "name") == 0 || strcmp(c->name, "id") == 0 ||
-        strcmp(c->name, "rows") == 0) {
+        strcmp(c->name, "rows") == 0 || strcmp(c->name, "value") == 0) {
       if (c->value && vue_looks_like_js_expr(c->value) && strchr(c->value, '.'))
-        vue_sb_appendf(sb, " %s={%s}", c->name, c->value);
+        vue_sb_appendf(sb, " :%s=\"%s\"", c->name, c->value);
       else {
-        char *esc = js_escape_dq_dup(c->value ? c->value : "");
+        char *esc = cord_markup_escape_dup(c->value);
         vue_sb_appendf(sb, " %s=\"%s\"", c->name, esc ? esc : "");
         free(esc);
       }
     }
   }
 
-  if (strcmp(tag, "checkbox") == 0) vue_sb_append(sb, " type=\"checkbox\"");
-  if (strcmp(tag, "input") == 0) {
-    int has_type = 0;
-    for (size_t i = 0; i < node->n_kids; i++) {
-      IrNode *c = node->kids[i];
-      if (c->kind == IR_ATTR && c->name && strcmp(c->name, "type") == 0)
-        has_type = 1;
-      if (c->kind == IR_ATTR && c->name && vue_attr_is_true(c)) {
-        if (strcmp(c->name, "text") == 0 || strcmp(c->name, "email") == 0 ||
-            strcmp(c->name, "password") == 0 ||
-            strcmp(c->name, "search") == 0) {
-          if (!has_type) {
-            vue_sb_appendf(sb, " type=\"%s\"", c->name);
-            has_type = 1;
-          }
-        }
-      }
-    }
-  }
+  if (input_type && (!ir_attr(node, "type") ||
+                     !strcmp(tag, "checkbox") || !strcmp(tag, "radio")))
+    vue_sb_appendf(sb, " type=\"%s\"", input_type);
 
   for (size_t i = 0; i < node->n_kids; i++) {
     IrNode *c = node->kids[i];
@@ -283,7 +274,7 @@ void vue_gen_element_ir(StrBuf *sb, IrNode *node, int depth, int is_layout) {
     }
   }
 
-  vue_gen_children_ir(sb, node, depth + 1, is_layout);
+  vue_gen_children_ir(sb, node, depth + 1, use_router);
   vue_sb_indent(sb, depth);
   vue_sb_appendf(sb, "</%s>\n", html);
 }

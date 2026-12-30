@@ -16,6 +16,7 @@ void react_ir_project_partition_from_ir(ReactProject *p, IrProgram *ir) {
   IrNode *raw_comps[REACT_MAX_UNITS];
   IrNode *raw_layouts[16];
   int n_comp = 0, n_layout = 0;
+  IrNode *entry = cord_entry_component(ir);
 
   for (size_t i = 0; i < root->n_kids; i++) {
     IrNode *c = root->kids[i];
@@ -73,6 +74,7 @@ void react_ir_project_partition_from_ir(ReactProject *p, IrProgram *ir) {
     snprintf(u->name, sizeof(u->name), "%s",
              raw_comps[i]->name ? raw_comps[i]->name : "Component");
     u->ir_def = raw_comps[i];
+    if (u->ir_def == entry) p->entry_unit = u;
     if (react_ir_is_route_target_ir(u->name, p->routes, p->n_routes) ||
         react_ir_name_ends_with(u->name, "Page")) {
       u->kind = RK_PAGE;
@@ -89,6 +91,7 @@ void react_ir_project_partition_from_ir(ReactProject *p, IrProgram *ir) {
     cord_guess_source_path(u->name, u->dir, u->source_path,
                            sizeof(u->source_path));
     react_ir_scan_tree_deps_ir(u->ir_def, u);
+    if (u->deps_truncated) p->truncated = 1;
   }
 
   for (int i = 0; i < n_layout; i++) {
@@ -114,6 +117,7 @@ void react_ir_project_partition_from_ir(ReactProject *p, IrProgram *ir) {
     u->use_outlet = 1;
     p->has_router = 1;
     react_ir_scan_tree_deps_ir(u->ir_def, u);
+    if (u->deps_truncated) p->truncated = 1;
   }
 
   if (p->truncated) {

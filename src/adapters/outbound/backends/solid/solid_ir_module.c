@@ -2,7 +2,7 @@
 
 char *solid_ir_gen_unit_module_ir(SolidProject *proj, SolidUnit *u) {
   GenCtx ctx = {0};
-  ctx.use_router = proj->has_router || u->use_link || u->use_outlet;
+  ctx.use_router = proj->has_router;
   ctx.in_component = 1;
   ctx.is_layout = (u->kind == RK_LAYOUT);
   ctx.use_children = u->use_children;
@@ -52,7 +52,7 @@ char *solid_ir_gen_unit_module_ir(SolidProject *proj, SolidUnit *u) {
     if (u->use_context || ctx.use_context) hooks[nh++] = "useContext";
     if (u->use_lazy || u->n_lazy > 0) hooks[nh++] = "lazy";
     if (u->use_suspense || ctx.use_suspense) hooks[nh++] = "Suspense";
-    if (u->use_portal || ctx.use_portal) hooks[nh++] = "Portal";
+
     if (u->use_error_boundary || ctx.use_error_boundary)
       hooks[nh++] = "ErrorBoundary";
     if (nh > 0) {
@@ -64,6 +64,9 @@ char *solid_ir_gen_unit_module_ir(SolidProject *proj, SolidUnit *u) {
       solid_ir_sb_append(&out, " } from 'solid-js';\n");
     }
   }
+
+  if (u->use_portal || ctx.use_portal)
+    solid_ir_sb_append(&out, "import { Portal } from 'solid-js/web';\n");
 
   for (int i = 0; i < u->n_lazy; i++) {
     char ipath[256];
@@ -82,16 +85,11 @@ char *solid_ir_gen_unit_module_ir(SolidProject *proj, SolidUnit *u) {
                ipath);
   }
 
-  if (u->use_link || u->use_outlet || ctx.use_params || ctx.use_navigate) {
+  if ((u->use_link && proj->has_router) || ctx.use_params || ctx.use_navigate) {
     solid_ir_sb_append(&out, "import { ");
     int first = 1;
-    if (u->use_link) {
-      solid_ir_sb_append(&out, "Link");
-      first = 0;
-    }
-    if (u->use_outlet) {
-      if (!first) solid_ir_sb_append(&out, ", ");
-      solid_ir_sb_append(&out, "Outlet");
+    if (u->use_link && proj->has_router) {
+      solid_ir_sb_append(&out, "A");
       first = 0;
     }
     if (ctx.use_params || u->use_params) {

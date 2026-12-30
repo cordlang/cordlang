@@ -1,0 +1,8 @@
+def App
+  state label="old"
+  col
+    link "safe" to="/docs"
+    link "unsafe" to="javascript:alert(1)"
+    btn "Change" @click=setLabel("new")
+    input text bind=label
+    p "#{label}"

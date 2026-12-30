@@ -1,5 +1,6 @@
 #include "domain/ir/ir.h"
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,30 +19,44 @@ static void db_init(DumpBuf *b) {
   if (b->data) b->data[0] = '\0';
 }
 
-static void db_grow(DumpBuf *b, size_t need) {
-  if (!b->data) return;
-  if (b->len + need + 1 <= b->cap) return;
-  while (b->len + need + 1 > b->cap) b->cap *= 2;
-  char *nd = realloc(b->data, b->cap);
-  if (nd) b->data = nd;
+static int db_grow(DumpBuf *b, size_t need) {
+  if (!b->data || need > SIZE_MAX - b->len - 1) return 0;
+  size_t required = b->len + need + 1;
+  if (required <= b->cap) return 1;
+  size_t cap = b->cap;
+  while (cap < required) {
+    if (cap > SIZE_MAX / 2) {
+      cap = required;
+      break;
+    }
+    cap *= 2;
+  }
+  char *nd = realloc(b->data, cap);
+  if (!nd) return 0;
+  b->data = nd;
+  b->cap = cap;
+  return 1;
 }
 
 static void db_puts(DumpBuf *b, const char *s) {
   if (!s || !b->data) return;
   size_t n = strlen(s);
-  db_grow(b, n);
+  if (!db_grow(b, n)) return;
   memcpy(b->data + b->len, s, n);
   b->len += n;
   b->data[b->len] = '\0';
 }
 
 static void db_printf(DumpBuf *b, const char *fmt, ...) {
-  char tmp[1024];
   va_list ap;
   va_start(ap, fmt);
-  vsnprintf(tmp, sizeof(tmp), fmt, ap);
+  int n = vsnprintf(NULL, 0, fmt, ap);
   va_end(ap);
-  db_puts(b, tmp);
+  if (n < 0 || !db_grow(b, (size_t)n)) return;
+  va_start(ap, fmt);
+  vsnprintf(b->data + b->len, (size_t)n + 1, fmt, ap);
+  va_end(ap);
+  b->len += (size_t)n;
 }
 
 static void dump_node(DumpBuf *b, const IrNode *n, int depth) {

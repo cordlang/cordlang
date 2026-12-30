@@ -17,7 +17,9 @@ void react_ir_gen_ir_element(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
 
   int use_link = 0;
   if (strcmp(tag, "link") == 0) {
-    if (ctx && ctx->use_router) {
+    const char *to = ir_attr(node, "to");
+    if (!to) to = ir_attr(node, "href");
+    if (ctx && ctx->use_router && (!to || (to[0] == '/' && to[1] != '/'))) {
       use_link = 1;
       /* NavLink sets aria-current="page" for active-route styling */
       html_tag = "NavLink";
@@ -45,32 +47,20 @@ void react_ir_gen_ir_element(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
   {
     char *cls = classes;
     while (*cls == ' ') cls++;
-    if (*cls) react_ir_sb_appendf(sb, " className=\"%s\"", cls);
+    if (*cls) {
+      char *esc = cord_markup_escape_dup(cls);
+      react_ir_sb_appendf(sb, " className=\"%s\"", esc ? esc : "");
+      free(esc);
+    }
   }
 
   react_ir_gen_ir_dom_attributes(sb, node, tag, html_tag, use_link,
                         skip_style_size, ctx);
 
-  if (strcmp(tag, "checkbox") == 0) react_ir_sb_append(sb, " type=\"checkbox\"");
-  if (strcmp(tag, "radio") == 0) react_ir_sb_append(sb, " type=\"radio\"");
-  if (strcmp(tag, "input") == 0) {
-    int has_type = 0;
-    for (size_t i = 0; i < node->n_kids; i++) {
-      IrNode *c = node->kids[i];
-      if (c->kind == IR_ATTR && c->name && strcmp(c->name, "type") == 0)
-        has_type = 1;
-      if (c->kind == IR_ATTR && c->name && react_ir_attr_is_true(c->value)) {
-        if (strcmp(c->name, "text") == 0 || strcmp(c->name, "email") == 0 ||
-            strcmp(c->name, "password") == 0 ||
-            strcmp(c->name, "search") == 0 || strcmp(c->name, "number") == 0) {
-          if (!has_type) {
-            react_ir_sb_appendf(sb, " type=\"%s\"", c->name);
-            has_type = 1;
-          }
-        }
-      }
-    }
-  }
+  const char *input_type = cord_input_type(node);
+  if (input_type && (!ir_attr(node, "type") ||
+                     !strcmp(tag, "checkbox") || !strcmp(tag, "radio")))
+    react_ir_sb_appendf(sb, " type=\"%s\"", input_type);
 
   for (size_t i = 0; i < node->n_kids; i++) {
     IrNode *child = node->kids[i];
@@ -79,7 +69,8 @@ void react_ir_gen_ir_element(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
           strcmp(child->name, "disabled") == 0 ||
           strcmp(child->name, "readonly") == 0 ||
           strcmp(child->name, "checked") == 0)
-        react_ir_sb_appendf(sb, " %s", child->name);
+        react_ir_sb_appendf(sb, " %s",
+            !strcmp(child->name, "readonly") ? "readOnly" : child->name);
     }
   }
 
@@ -116,11 +107,7 @@ void react_ir_gen_ir_element(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
       const char *event = child->name;
       const char *handler = child->value;
       char react_event[64];
-      react_event[0] = 'o';
-      react_event[1] = 'n';
-      react_event[2] = (char)toupper((unsigned char)event[0]);
-      strncpy(react_event + 3, event + 1, sizeof(react_event) - 4);
-      react_event[sizeof(react_event) - 1] = '\0';
+      react_ir_event_name(event, react_event, sizeof(react_event));
       if (strcmp(event, "submit") == 0) {
         if (react_ir_needs_js_arrow(handler))
           react_ir_sb_appendf(sb, " %s={(e) => { e.preventDefault(); %s; }}",
@@ -246,13 +233,9 @@ void react_ir_gen_ir_children(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) 
       } else {
         char *plain = interp_plain_text(child->value);
         react_ir_sb_append(sb, "{'");
-        if (plain) {
-          for (const char *p = plain; *p; p++) {
-            if (*p == '\'' || *p == '\\') react_ir_sb_append(sb, "\\");
-            char ch[2] = {*p, 0};
-            react_ir_sb_append(sb, ch);
-          }
-        }
+        char *escaped = js_escape_sq_dup(plain);
+        react_ir_sb_append(sb, escaped ? escaped : "");
+        free(escaped);
         react_ir_sb_append(sb, "'}\n");
         free(plain);
       }

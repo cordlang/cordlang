@@ -5,6 +5,7 @@
 #include "application/ports/fs_port.h"
 #include "domain/meta/version.h"
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
@@ -15,18 +16,20 @@
 #endif
 
 int g_shutdown = 0;
- void handle_message(const char *msg) {
+static void dispatch_message(const char *msg, const char *id) {
   const char *method = json_method(msg);
-  char id[64];
-  int has_id = json_id(msg, id, sizeof(id));
-
+  int has_id = id != NULL;
   if (!method) return;
 
+  if (g_shutdown && strcmp(method, "exit") != 0) {
+    if (has_id) respond_err(id, -32600, "server has shut down");
+    return;
+  }
   if (strcmp(method, "initialize") == 0) {
     char caps[512];
     snprintf(caps, sizeof(caps),
              "{\"capabilities\":{"
-             "\"textDocumentSync\":1,"
+             "\"textDocumentSync\":{\"openClose\":true,\"change\":1,\"save\":true},"
              "\"documentSymbolProvider\":true,"
              "\"definitionProvider\":true,"
              "\"referencesProvider\":true,"
@@ -37,7 +40,7 @@ int g_shutdown = 0;
              "\"documentFormattingProvider\":true"
              "},\"serverInfo\":{\"name\":\"cordlang\",\"version\":\"%s\"}}",
              CORDLANG_VERSION);
-    respond_ok(has_id ? id : "0", caps);
+    if (has_id) respond_ok(id, caps);
     return;
   }
   if (strcmp(method, "initialized") == 0) return;
@@ -53,16 +56,37 @@ int g_shutdown = 0;
   }
   if (strcmp(method, "textDocument/didOpen") == 0 ||
       strcmp(method, "textDocument/didChange") == 0 ||
-      strcmp(method, "textDocument/didSave") == 0) {
+      strcmp(method, "textDocument/didSave") == 0 ||
+      strcmp(method, "textDocument/didClose") == 0) {
     char uri[1024];
-    uri[0] = '\0';
-    const char *td = strstr(msg, "\"textDocument\"");
-    if (td) json_get_str(td, "uri", uri, sizeof(uri));
+    const char *td = json_params_member(msg, "textDocument");
+    if (!td || !json_get_str(td, "uri", uri, sizeof(uri))) return;
+    if (strcmp(method, "textDocument/didClose") == 0) {
+      doc_close(uri);
+      return;
+    }
     char *text = NULL;
-    /* didOpen/didChange may include text — parse on heap (never 4MB stack). */
-    const char *tp = strstr(msg, "\"text\"");
-    if (tp) text = json_get_str_dup(tp, "text");
-    LspDoc *d = doc_upsert(uri, text);
+    if (strcmp(method, "textDocument/didOpen") == 0) {
+      text = json_get_str_dup(td, "text");
+    } else if (strcmp(method, "textDocument/didChange") == 0) {
+      const char *changes = json_params_member(msg, "contentChanges");
+      if (changes && *changes == '[') {
+        changes++;
+        while (isspace((unsigned char)*changes)) changes++;
+        /* Full document synchronization; do not interpret range edits as text. */
+        if (!json_object_find_value(changes, "range"))
+          text = json_get_str_dup(changes, "text");
+      }
+    } else {
+      text = json_get_str_dup(json_object_find_value(msg, "params"), "text");
+    }
+    LspDoc *d = NULL;
+    if (text) {
+      d = doc_upsert(uri, text);
+    } else if (strcmp(method, "textDocument/didSave") == 0) {
+      d = doc_find(uri);
+      if (!d) d = doc_upsert(uri, NULL);
+    }
     free(text);
     if (d) publish_diagnostics(uri, d);
     return;
@@ -103,7 +127,23 @@ int g_shutdown = 0;
     handle_formatting(id, msg);
     return;
   }
-  if (has_id) respond_ok(id, "null");
+  if (has_id) respond_err(id, -32601, "method not found");
+}
+
+void handle_message(const char *msg) {
+  char *id = json_id(msg);
+  dispatch_message(msg, id);
+  free(id);
+}
+
+static int discard_body(size_t len) {
+  char buf[4096];
+  while (len) {
+    size_t n = len < sizeof(buf) ? len : sizeof(buf);
+    if (fread(buf, 1, n, stdin) != n) return 0;
+    len -= n;
+  }
+  return 1;
 }
 
 int lsp_service_run(void) {
@@ -123,22 +163,41 @@ int lsp_service_run(void) {
     /* Read headers */
     for (;;) {
       if (!fgets(header, sizeof(header), stdin)) {
+        docs_free();
         compiler_session_enable(0);
         free(msg);
         return 0;
       }
       if (header[0] == '\r' || header[0] == '\n') break;
-      if (strncmp(header, "Content-Length:", 15) == 0)
-        content_len = (size_t)strtoul(header + 15, NULL, 10);
+      const char *key = "content-length:";
+      size_t i = 0;
+      while (key[i] && tolower((unsigned char)header[i]) == key[i]) i++;
+      if (!key[i]) {
+        char *end;
+        errno = 0;
+        const char *p = header + i;
+        while (isspace((unsigned char)*p)) p++;
+        if (!isdigit((unsigned char)*p)) goto bad_frame;
+        unsigned long v = strtoul(p, &end, 10);
+        while (isspace((unsigned char)*end)) end++;
+        if (errno || *end || (unsigned long)(size_t)v != v) goto bad_frame;
+        content_len = (size_t)v;
+      }
     }
-    if (content_len == 0 || content_len >= MAX_MSG) continue;
+    if (!content_len) goto bad_frame;
+    if (content_len >= MAX_MSG) {
+      if (!discard_body(content_len)) goto bad_frame;
+      respond_err(NULL, -32700, "message too large");
+      continue;
+    }
     size_t got = fread(msg, 1, content_len, stdin);
-    if (got != content_len) {
-      compiler_session_enable(0);
-      free(msg);
-      return 1;
-    }
+    if (got != content_len) goto bad_frame;
     msg[content_len] = '\0';
     handle_message(msg);
   }
+bad_frame:
+  docs_free();
+  compiler_session_enable(0);
+  free(msg);
+  return 1;
 }

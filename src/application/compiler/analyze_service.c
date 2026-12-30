@@ -238,7 +238,9 @@ int analyze_service_run_opts(const char *entry_path, DiagList *out, int quiet,
 
   for (int i = 0; i < comps.count; i++) {
     if (!comps.items[i].used && !comps.items[i].is_layout) {
-      if (strcmp(comps.items[i].name, "App") == 0) continue;
+      /* Synthetic body-only entry has no source declaration; it is rendered. */
+      if (comps.items[i].line == 0 || strcmp(comps.items[i].name, "App") == 0)
+        continue;
       diag_emit(out, DIAG_INFO, entry_path, comps.items[i].line, comps.items[i].col,
                 "component '%s' is never referenced", comps.items[i].name);
       n_unused++;

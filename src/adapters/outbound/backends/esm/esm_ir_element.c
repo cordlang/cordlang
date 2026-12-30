@@ -99,14 +99,7 @@ void esm_ir_gen_element(Sb *sb, IrNode *node, int depth, EsmCtx *c) {
   esm_ir_sb_addf(sb, "h('%s', ", dom_tag);
   esm_ir_gen_props_object(sb, node, tag, dom_tag, cls, 0, c);
 
-  /* checkbox / radio carry an implicit input type */
-  if (strcmp(tag, "checkbox") == 0 || strcmp(tag, "radio") == 0) {
-    /* rewritten inline: props object already closed, so patch via Object.assign
-       would be noisy — emit type through a second props entry instead. */
-  }
-
-  int self_closing = (strcmp(dom_tag, "img") == 0 || strcmp(dom_tag, "input") == 0 ||
-                      strcmp(dom_tag, "br") == 0 || strcmp(dom_tag, "hr") == 0);
+  int self_closing = irw_is_void_html(dom_tag);
 
   int has_kids = esm_ir_node_has_renderable_kids(node);
   int has_bare_content = 0;

@@ -12,15 +12,28 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void print_tokens_from_file(const char *path) {
+static int print_tokens_from_file(const char *path) {
   size_t len = 0;
   char *source = fs_read_file(path, &len);
   if (!source) {
     fprintf(stderr, "Error: cannot read '%s'\n", path);
-    return;
+    return 1;
   }
   Lexer *lexer = lexer_create(source, len);
+  if (!lexer) {
+    fprintf(stderr, "Error: cannot allocate lexer\n");
+    free(source);
+    return 1;
+  }
   lexer_tokenize(lexer);
+  if (lexer->had_error) {
+    fprintf(stderr, "%s:%d:%d: error: %s\n", path,
+            lexer->error_line, lexer->error_col,
+            lexer->error_msg ? lexer->error_msg : "tokenization failed");
+    lexer_destroy(lexer);
+    free(source);
+    return 1;
+  }
   Token t;
   while ((t = lexer_next(lexer)).type != TOKEN_EOF) {
     printf("Token: ");
@@ -57,6 +70,7 @@ static void print_tokens_from_file(const char *path) {
   }
   lexer_destroy(lexer);
   free(source);
+  return 0;
 }
 static void print_ast_node(Node *node, int depth) {
   for (int i = 0; i < depth; i++) printf("  ");
@@ -151,9 +165,9 @@ int cli_cmd_compile(int argc, char **argv) {
   int n_passes = 0;
 
   for (int i = 0; i < argc; i++) {
-    if (strcmp(argv[i], "--backend") == 0 && i + 1 < argc)
+    if (strcmp(argv[i], "--backend") == 0 && i + 1 < argc && argv[i + 1][0] != '-')
       backend = argv[++i];
-    else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc)
+    else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc && argv[i + 1][0] != '-')
       out = argv[++i];
     else if (strcmp(argv[i], "--tokens") == 0)
       show_tokens = 1;
@@ -168,12 +182,18 @@ int cli_cmd_compile(int argc, char **argv) {
     else if (strcmp(argv[i], "--list-passes") == 0) {
       ir_pass_list();
       return 0;
-    } else if (strcmp(argv[i], "--pass") == 0 && i + 1 < argc) {
-      if (n_passes < 32) pass_buf[n_passes++] = argv[++i];
-      else
-        ++i;
-    } else if (argv[i][0] != '-')
+    } else if (strcmp(argv[i], "--pass") == 0 && i + 1 < argc && argv[i + 1][0] != '-') {
+      if (n_passes >= 32) {
+        fprintf(stderr, "Error: too many IR passes\n");
+        return 1;
+      }
+      pass_buf[n_passes++] = argv[++i];
+    } else if (argv[i][0] != '-' && !file)
       file = argv[i];
+    else {
+      fprintf(stderr, "Error: unexpected or incomplete argument: %s\n", argv[i]);
+      return 1;
+    }
   }
 
   if (!file && !show_tokens) {
@@ -187,8 +207,7 @@ int cli_cmd_compile(int argc, char **argv) {
       fprintf(stderr, "Error: missing .cord file\n");
       return 1;
     }
-    print_tokens_from_file(file);
-    return 0;
+    return print_tokens_from_file(file);
   }
 
   if (show_ast) {
@@ -196,6 +215,7 @@ int cli_cmd_compile(int argc, char **argv) {
     if (!r.ok || !r.ast) {
       fprintf(stderr, "Error: parse failed%s%s\n", r.error ? ": " : "",
               r.error ? r.error : "");
+      compiler_result_free(&r);
       return 1;
     }
     print_ast_node(r.ast->root, 0);
@@ -208,6 +228,7 @@ int cli_cmd_compile(int argc, char **argv) {
     if (!r.ok || !r.ast) {
       fprintf(stderr, "Error: parse failed%s%s\n", r.error ? ": " : "",
               r.error ? r.error : "");
+      compiler_result_free(&r);
       return 1;
     }
     IrProgram *ir = ir_from_ast(r.ast->root, file);
@@ -217,20 +238,23 @@ int cli_cmd_compile(int argc, char **argv) {
       return 1;
     }
     if (n_passes > 0) {
-      ir = ir_pass_apply(ir, pass_buf, n_passes);
-      if (!ir) {
+      IrProgram *with_passes = ir_pass_apply(ir, pass_buf, n_passes);
+      if (!with_passes) {
+        ir_free(ir);
         compiler_result_free(&r);
         return 1;
       }
+      ir = with_passes;
     }
     char *dump = ir_dump(ir);
+    int rc = dump ? 0 : 1;
     if (dump) {
       printf("%s", dump);
       free(dump);
     }
     ir_free(ir);
     compiler_result_free(&r);
-    return 0;
+    return rc;
   }
 
   if (do_check) {

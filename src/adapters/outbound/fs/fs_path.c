@@ -38,7 +38,12 @@ char *fs_dirname(const char *path) {
   char *copy = strdup(path);
   if (!copy) return NULL;
   size_t len = strlen(copy);
-  while (len > 0 && (copy[len - 1] == '/' || copy[len - 1] == '\\')) {
+  size_t minimum = 1;
+#ifdef _WIN32
+  if (len >= 3 && copy[1] == ':' &&
+      (copy[2] == '/' || copy[2] == '\\')) minimum = 3;
+#endif
+  while (len > minimum && (copy[len - 1] == '/' || copy[len - 1] == '\\')) {
     copy[--len] = '\0';
   }
   char *slash = NULL;
@@ -49,6 +54,12 @@ char *fs_dirname(const char *path) {
     free(copy);
     return strdup(".");
   }
+#ifdef _WIN32
+  if (slash == copy + 2 && copy[1] == ':') {
+    slash[1] = '\0';
+    return copy;
+  }
+#endif
   *slash = '\0';
   if (copy[0] == '\0') {
     free(copy);
@@ -72,16 +83,18 @@ char *fs_norm_path(const char *path) {
   if (!out) return NULL;
   size_t o = 0;
   for (size_t i = 0; i < len; i++) {
-    char c = path[i];
-    if (c == '\\') c = '/';
-    /* skip ./ segments */
-    if (c == '.' && (i + 1 < len) && (path[i + 1] == '/' || path[i + 1] == '\\')) {
-      i++;
-      continue;
+    /* Remove only complete "." segments, never ".." or dots in names. */
+    int segment_start = i == 0 || path[i-1] == '/' || path[i-1] == '\\';
+    if (segment_start && path[i] == '.') {
+      if (path[i+1] == '/' || path[i+1] == '\\') {
+        i++;
+        continue;
+      }
+      if (path[i+1] == '\0') continue;
     }
-    if (c == '.' && i + 1 == len) continue;
-    out[o++] = c;
+    out[o++] = path[i] == '\\' ? '/' : path[i];
   }
+  if (o == 0 && len > 0) out[o++] = '.';
   out[o] = '\0';
   return out;
 }

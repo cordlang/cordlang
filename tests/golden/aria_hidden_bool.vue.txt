@@ -1,8 +1,25 @@
+<!-- ===== src/pages/CordAppPage.vue ===== -->
+<!-- cordlang: source=src/pages/CordAppPage.cord -->
+<script setup>
+</script>
+
+<template>
+<div class="flex flex-col frame" aria-hidden="true" role="group" data-preview="true">
+  <p>
+    preview slot
+  </p>
+</div>
+</template>
+
 <!-- ===== src/router.js ===== -->
 export const router = null;
 
 <!-- ===== src/App.vue ===== -->
 <!-- cordlang: source=src/app.cord -->
+<script setup>
+import CordAppPage from './pages/CordAppPage.vue';
+</script>
+
 <template>
-  <p>Empty Cordlang app</p>
+  <CordAppPage />
 </template>

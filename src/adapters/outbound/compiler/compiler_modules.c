@@ -88,9 +88,11 @@ void ensure_component_wrapper(Node *root, const char *export_name,
   if (!has_ui) return;
 
   int is_layout_file = 0;
-  if (file_path &&
-      (strstr(file_path, "layout") || strstr(file_path, "Layout")))
+  char *normalized = file_path ? fs_norm_path(file_path) : NULL;
+  if (normalized && (!strncmp(normalized, "layouts/", 8) ||
+                     strstr(normalized, "/layouts/")))
     is_layout_file = 1;
+  free(normalized);
 
   Node *def = node_create(NODE_COMPONENT_DEF, export_name, 0, 0);
   if (is_layout_file) def->value2 = strdup("__layout__");
@@ -100,7 +102,8 @@ void ensure_component_wrapper(Node *root, const char *export_name,
     Node *c = root->children[i];
     if (!c) continue;
     if (c->type == NODE_USE || c->type == NODE_ROUTE || c->type == NODE_THEME ||
-        c->type == NODE_COMPONENT_DEF || c->type == NODE_CONTEXT_DECL)
+        c->type == NODE_COMPONENT_DEF || c->type == NODE_CONTEXT_DECL ||
+        c->type == NODE_FOREIGN || c->type == NODE_LAZY_DECL)
       continue;
     root->children[i] = NULL;
     node_add_child(def, c);
@@ -185,8 +188,13 @@ int load_module_into(Node *dst_root, const char *from_file,
     return -1;
   }
 
-  char *canonical = path_make_abs(resolved);
-  int added = canonical ? cord_insert(visited, canonical) : -1;
+  char *canonical = fs_realpath(resolved);
+  if (!canonical) {
+    snprintf(errbuf, errlen, "cannot resolve module path '%s'", resolved);
+    free(resolved);
+    return -1;
+  }
+  int added = cord_insert(visited, canonical);
   free(canonical);
   if (added <= 0) {
     free(resolved);
@@ -203,15 +211,6 @@ int load_module_into(Node *dst_root, const char *from_file,
   }
 
   char *export_name = module_export_name(mod_path, alias);
-
-  /* Resolve nested uses relative to this module file */
-  if (resolve_uses_in_ast(sub.ast->root, resolved, visited, errbuf, errlen,
-                          project_root) != 0) {
-    free(export_name);
-    free(resolved);
-    compiler_result_free(&sub);
-    return -1;
-  }
 
   ensure_component_wrapper(sub.ast->root, export_name, resolved);
 
@@ -232,6 +231,15 @@ int load_module_into(Node *dst_root, const char *from_file,
       free(only->value);
       only->value = strdup(alias);
     }
+  }
+
+  /* Resolve nested uses only after identifying this module's own export. */
+  if (resolve_uses_in_ast(sub.ast->root, resolved, visited, errbuf, errlen,
+                          project_root) != 0) {
+    free(export_name);
+    free(resolved);
+    compiler_result_free(&sub);
+    return -1;
   }
 
   /* C7: record defining file for symbols / goto */

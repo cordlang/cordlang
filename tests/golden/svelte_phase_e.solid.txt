@@ -1,6 +1,6 @@
 // ===== src/components/PhaseESmoke.jsx =====
 /* cordlang: source=src/components/PhaseESmoke.cord */
-import { Portal } from 'solid-js';
+import { Portal } from 'solid-js/web';
 
 export default function PhaseESmoke({  }) {
   return (
@@ -30,14 +30,11 @@ export default function PhaseESmoke({  }) {
             {'...'}
           </p>
         </__loading__>
-        {createPortal(
-          <>
-            <p>
-              {'portal'}
-            </p>
-          </>,
-          document.body
-        )}
+        <Portal mount={document.body}>
+          <p>
+            {'portal'}
+          </p>
+        </Portal>
       </div>
     </>
   );

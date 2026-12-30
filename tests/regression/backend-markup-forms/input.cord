@@ -1,0 +1,23 @@
+def App
+  state checked=false, choice="a", n=1
+  if n
+    p "Visible"
+  else
+    p "Hidden"
+  col
+    p "Literal 1 < 2 & \#{n}"
+    checkbox bind=checked
+    radio bind=choice value=a
+    radio bind=choice value=b
+    input number bind=n
+    input text placeholder="Say \"hi\" & welcome" readonly
+    img src="/sample.png" alt="Say \"hi\" & welcome"
+    link "Home" to=/
+    link "External" to="https://example.com"
+    hr
+    br
+    if checked
+      p "Checked"
+    else
+      p "Unchecked"
+    p "Choice:#{choice}"
