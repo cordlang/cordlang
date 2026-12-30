@@ -1,5 +1,6 @@
 """Exercise validated edits in a disposable project."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -39,6 +40,10 @@ with tempfile.TemporaryDirectory() as tmp:
     inspect = [sys.executable,'-B',str(script.with_name('cord_context.py')),tmp,'App']
     page = json.loads(subprocess.check_output(inspect+['--feature','forms','--bytes','42']))
     assert page['next'] and page['revision'] != revision
+    # JSON sent to a pipe must remain UTF-8 on Windows legacy code pages.
+    legacy_env = {**os.environ, 'PYTHONIOENCODING': 'cp1252'}
+    context = json.loads(subprocess.check_output(inspect+['--feature','forms'],env=legacy_env))
+    assert any('\u2014' in row for row in context['rows']), context
     assert subprocess.run(inspect+['--revision',revision],capture_output=True).returncode
     app.write_text('def App\n  MissingComponent\n')
     previous = root/'prior.json'
