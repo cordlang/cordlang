@@ -198,6 +198,7 @@ int react_ir_is_dom_a11y_or_data_attr(const char *name);
 int react_ir_looks_like_js_expr(const char *s);
 int react_ir_is_stringish_prop_name(const char *name);
 int react_ir_needs_js_arrow(const char *handler);
+void react_ir_event_name(const char *event, char *out, size_t size);
 int react_ir_attr_is_true(const char *v);
 int react_ir_is_style_attr_name(const char *name);
 int react_ir_is_style_bool_name(const char *name);

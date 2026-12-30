@@ -55,11 +55,7 @@ int react_ir_gen_ir_component_element(StrBuf *sb, IrNode *node, int depth,
         }
       } else if (child->kind == IR_EVENT && child->name && child->value) {
         char react_event[64];
-        react_event[0] = 'o';
-        react_event[1] = 'n';
-        react_event[2] = (char)toupper((unsigned char)child->name[0]);
-        strncpy(react_event + 3, child->name + 1, sizeof(react_event) - 4);
-        react_event[sizeof(react_event) - 1] = '\0';
+        react_ir_event_name(child->name, react_event, sizeof(react_event));
         if (react_ir_needs_js_arrow(child->value))
           react_ir_sb_appendf(sb, " %s={() => %s}", react_event, child->value);
         else

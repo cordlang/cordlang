@@ -70,14 +70,20 @@ void vue_gen_node_ir(StrBuf *sb, IrNode *node, int depth, int use_router) {
       } else if (node->name && strcmp(node->name, "portal") == 0) {
         const char *target = node->value ? node->value : "document.body";
         vue_sb_indent(sb, depth);
-        vue_sb_appendf(sb, "<div use:portal={%s}>\n", target);
+        if (!strcmp(target, "document.body")) {
+          vue_sb_append(sb, "<Teleport to=\"body\">\n");
+        } else {
+          char *escaped = cord_markup_escape_dup(target);
+          vue_sb_appendf(sb, "<Teleport :to=\"%s\">\n", escaped ? escaped : "body");
+          free(escaped);
+        }
         for (size_t i = 0; i < node->n_kids; i++) {
           IrNode *ch = node->kids[i];
           if (ch->kind == IR_ATTR || ch->kind == IR_EVENT) continue;
           vue_gen_node_ir(sb, ch, depth + 1, use_router);
         }
         vue_sb_indent(sb, depth);
-        vue_sb_append(sb, "</div>\n");
+        vue_sb_append(sb, "</Teleport>\n");
       } else {
         vue_gen_children_ir(sb, node, depth, use_router);
       }

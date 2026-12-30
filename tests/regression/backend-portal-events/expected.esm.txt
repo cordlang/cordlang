@@ -1,0 +1,22 @@
+/* cordlang: source=input.cord */
+import { h, frag, txt, keyed, component, ErrorBoundary, Portal, Suspense } from '/@cord/runtime.js';
+
+export const theme = null;
+
+export const App = component('App', function (props, $) {
+  const [count, setCount] = $.state('count', 0);
+  return h('div', { class: 'flex flex-col' }, [
+    h('input', { type: 'text', onKeydown: (e) => { setCount(count + 1); } }),
+    h('p', {}, [
+      'Count:',
+      (count),
+    ]),
+    h(Portal, { target: 'body' }, frag([
+      h('p', {}, [
+        'Portal content',
+      ]),
+    ])),
+  ]);
+});
+
+export default App;

@@ -70,7 +70,6 @@ char *react_ir_gen_unit_module_ir(ReactProject *proj, ReactUnit *u) {
     if (u->use_action || ctx.use_action) hooks[nh++] = "useActionState";
     if (u->use_lazy || u->n_lazy > 0) hooks[nh++] = "lazy";
     if (u->use_suspense || ctx.use_suspense) hooks[nh++] = "Suspense";
-    if (u->use_portal || ctx.use_portal) hooks[nh++] = "createPortal";
     if (u->use_fragment) hooks[nh++] = "Fragment";
     if (nh > 0) {
       react_ir_sb_append(&out, "import { ");
@@ -82,6 +81,8 @@ char *react_ir_gen_unit_module_ir(ReactProject *proj, ReactUnit *u) {
     }
   }
 
+  if (u->use_portal || ctx.use_portal)
+    react_ir_sb_append(&out, "import { createPortal } from 'react-dom';\n");
   if (u->use_error_boundary || ctx.use_error_boundary)
     react_ir_sb_append(&out, "import ErrorBoundary from '../ErrorBoundary';\n");
   if (ctx.use_cord_icon)

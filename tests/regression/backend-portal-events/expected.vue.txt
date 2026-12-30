@@ -1,0 +1,35 @@
+<!-- ===== src/components/App.vue ===== -->
+<!-- cordlang: source=src/components/App.cord -->
+<script setup>
+import { ref } from 'vue';
+const count = ref(0);
+function setCount(v) { count.value = typeof v === 'function' ? v(count.value) : v; }
+</script>
+
+<template>
+<div class="flex flex-col">
+  <input type="text" @keydown="() => setCount(count + 1)" />
+  <p>
+    Count:
+    {{ count }}
+  </p>
+  <Teleport to="body">
+    <p>
+      Portal content
+    </p>
+  </Teleport>
+</div>
+</template>
+
+<!-- ===== src/router.js ===== -->
+export const router = null;
+
+<!-- ===== src/App.vue ===== -->
+<!-- cordlang: source=src/app.cord -->
+<script setup>
+import App from './components/App.vue';
+</script>
+
+<template>
+  <App />
+</template>

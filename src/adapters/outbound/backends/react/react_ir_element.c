@@ -107,11 +107,7 @@ void react_ir_gen_ir_element(StrBuf *sb, IrNode *node, int depth, GenCtx *ctx) {
       const char *event = child->name;
       const char *handler = child->value;
       char react_event[64];
-      react_event[0] = 'o';
-      react_event[1] = 'n';
-      react_event[2] = (char)toupper((unsigned char)event[0]);
-      strncpy(react_event + 3, event + 1, sizeof(react_event) - 4);
-      react_event[sizeof(react_event) - 1] = '\0';
+      react_ir_event_name(event, react_event, sizeof(react_event));
       if (strcmp(event, "submit") == 0) {
         if (react_ir_needs_js_arrow(handler))
           react_ir_sb_appendf(sb, " %s={(e) => { e.preventDefault(); %s; }}",
