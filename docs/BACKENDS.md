@@ -28,6 +28,8 @@ Native (Flutter / SwiftUI / Compose) is **experimental** and not a registered CL
 | scaffold Vite `--check` | n/a (native) | yes (CI) | yes (CI) | yes (CI) |
 | presets icons/motion/charts | stub in preview | yes | yes | yes |
 
+**`list_if.selection` · four official targets, one capability.** The [Chromium gate](../bench/compare/README.md#list-selection-in-chromium) checks the child’s IR and emitted key/callback, then builds and mounts the parent and child. A build alone does not prove that selecting Luz, Ana and Luz updates the parent with their IDs. The same interaction runs against manual React, Svelte and Vue controls; ESM has no manual reference. Require the seven positive results and the specific negative control on the same commit before attributing a pass. This is not a claim about visual equality, reordering or focus retention.
+
 ## Meta wrappers (frozen claims)
 
 | Backend | Reality |
@@ -43,6 +45,7 @@ Native (Flutter / SwiftUI / Compose) is **experimental** and not a registered CL
 | `tests/run_template_check.ps1` | Official SPA: react + svelte + **vue** `--check` |
 | `tests/run_preview_smoke.ps1` | Official ESM: `run --smoke`; todavía no se invoca en el CI por defecto |
 | `tests/run_backend_parity.ps1` / `.sh` | Tiers + compile smoke; `-Full` añade template `--check` y preview smoke |
+| `tests/run_list_if_browser.py` | Per-variant check/IR/emit/build/launch/interaction evidence for the list; the last stage tests actual browser behavior. |
 
 ## CLI one-liners
 

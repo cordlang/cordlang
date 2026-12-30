@@ -17,20 +17,22 @@ Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 509 a
 
 ## Seguimiento por ticket
 
+[Auditoría, archivos, líneas y pendientes C01–C24](../resource.md). **C01 verificado; C02–C24 parciales.** La evidencia post-merge es del mismo árbol base, no del nuevo candidato: [Windows, goldens 116/0/0](https://github.com/cordlang/cordlang/actions/runs/52667986179/job/162992078135), [Ubuntu, goldens 127/0/0 y smoke 20/0](https://github.com/cordlang/cordlang/actions/runs/52667986179/job/162992078465) y [ASAN/UBSAN, goldens 127/0/0](https://github.com/cordlang/cordlang/actions/runs/52667986179/job/162992078431). El formato de los goldens es aprobados/fallidos/reescritos.
+
 | Ticket | Avance | Pendiente para cerrar |
 |---|---|---|
-| C01 | Captura de mensajes PowerShell sin formato de tabla y búsqueda literal | Verificar de nuevo en la revisión actual |
-| C02 | Conjuntos dinámicos de nombres y contextos, rutas dinámicas, análisis sin tope de 256 | Ampliar pruebas de contextos anidados |
-| C03 | Conjunto de rutas visitadas con hash, 1.000 imports, ciclos y diamantes | Alias entre plataformas |
-| C04 | Manifiesto de fuentes, recuentos por archivo y hashes de Loma | Incluir todos los casos y fijar entorno CI |
-| C05 | Medianas, p95, CPU por fase, nodos y bytes reservados en IR | Memoria por fase |
-| C06 | Loma, casos pequeños y 20 ediciones pareadas de compilación | Corpus de reserva de 60 aplicaciones y oráculos funcionales |
+| C01 | **Verificado:** captura de stderr en PowerShell y búsqueda literal | Cerrado para la regresión de Windows indicada arriba |
+| C02 | Conjuntos dinámicos de nombres y contextos, rutas dinámicas; pruebas de 255, 256, 257, 300 y 1.000 declaraciones | Ampliar pruebas de contextos anidados |
+| C03 | Conjunto de rutas visitadas con hash, 1.000 imports, ciclos y diamantes; alias explícito y prueba de symlink condicional | Identidad de rutas y alias en distintos sistemas de archivos |
+| C04 | Recuentos y hashes de Loma; manifiesto de fuentes y reporte por SHA con dos encodings | Extender la evidencia más allá de list_if y cubrir el corpus completo |
+| C05 | Medianas, p95, CPU por fase, nodos y bytes reservados en IR (no RSS) | Memoria total por fase |
+| C06 | Loma y casos pequeños; las 20 ediciones pareadas solo prueban compilación; list_if.selection verificada localmente (7 positivos y mutante detectado) | Repetición CI del candidato publicado; después, login, formulario, rutas, CRUD y 60 aplicaciones de reserva |
 | C07 | Arena de 64 nodos IR por bloque, validada con sanitizadores | Medir memoria total en el corpus |
 | C08 | Ruta única por programa IR y snapshots independientes | Internado, FileId y spans |
-| C09 | Lecturas y escrituras de dos acciones en IR | IR tipado de expresiones, lecturas y escrituras |
+| C09 | Lecturas y escrituras de dos acciones en IR (no prueba batching) | IR tipado de expresiones, lecturas y escrituras |
 | C10 | @step y @toggle en cuatro destinos | Actualizaciones de estado y orden de eventos |
 | C11 | Clases compactas y contenedores con prefijo propio | Estilos y variantes sin colisiones con props |
-| C12 | 2.000 reescrituras canónicas verificando cuatro salidas | Reescritura por AST con comentarios y mapas |
+| C12 | 2.000 reescrituras canónicas verificando cuatro salidas, no 2.000 aplicaciones | Reescritura por AST con comentarios y mapas |
 | C13 | Seis componentes de presentación y esquema de contexto | Esquema de diseño, slots y componentes tipados |
 | C14 | Campos, avisos, @short y @submit | Validación de tipos, comparación con formularios React reutilizables |
 | C15 | @search y @table con clave | Tipos y estados de recursos |
@@ -41,7 +43,7 @@ Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 509 a
 | C20 | Fragmentos por componente, contexto por esquema, revisión y paginación por bytes | Presupuesto específico por tokenizador |
 | C21 | Posiciones y diagnósticos diferenciales | Correcciones locales |
 | C22 | Parches unificados por rango y edición por lotes con revisión, estado y reversión ante errores | Edición por AST y recuperación tras caída |
-| C23 | Piloto local de OpenCode sin éxitos en ninguno de los dos lenguajes | Ensayos con éxitos comparables y controles reutilizables |
+| C23 | Piloto local de OpenCode sin éxitos en ninguno de los dos lenguajes | Coste por éxito indefinido; faltan ensayos con éxitos comparables y controles reutilizables |
 | C24 | Documentación y ejemplos bilingües de resultados | Migración completa, ABI, publicación y validación multiplataforma |
 
 ## Cómo usar los prototipos

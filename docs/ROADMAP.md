@@ -31,7 +31,7 @@ Documentos relacionados:
 | M11 Playground WASM | ✅ | API de proyecto + UI multi-file + CI rebuild/zip |
 | Runix | 🟡 fuera de este CLI | Repo sibling `../runix` + npm `@cordlang/runix` (Fase 1). No es un `--backend` aquí |
 
-> **Ahora:** Horizonte B (registry remoto) o residual DX menor (attrs.json dinámico, más autofix). No abrir nuevos backends ni convertir Runix en un flag de `cordlang`.
+> **Prioridad activa:** [roadmap de ingeniería](../ROADMAP.md) y [alcance de esta entrega](../resource.md): cerrar el subcriterio funcional de selección en C06 / PR 2–3, no implementar el registro remoto. Los horizontes A–H y los hitos siguientes son históricos; sus marcas no certifican la matriz de comportamiento del candidato actual. No abrir nuevos backends.
 
 ---
 
@@ -503,4 +503,4 @@ Labels útiles: `lang:core`, `backend:react`, `backend:svelte`, `backend:vue`, `
 
 ---
 
-*Última actualización: lenguaje 1.0, CLI 0.0.013 alpha; Vue es Official; Cordlang = lenguaje / Runix = framework; M11.2 cierra el playground WASM (API de proyecto + UI multi-file + CI). LSP rename/references (G8 residual) cerrado. Siguiente: Horizonte B — no nuevos backends.*
+*Última actualización: lenguaje 1.0, CLI 0.0.013 alpha; Vue es Official; Cordlang = lenguaje / Runix = framework; M11.2 cierra el playground WASM (API de proyecto + UI multi-file + CI). LSP rename/references (G8 residual) cerrado. Horizonte B es una línea histórica; el orden de trabajo vigente está en el [plan raíz](../ROADMAP.md).*

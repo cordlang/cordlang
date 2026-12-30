@@ -1,0 +1,8 @@
+use ./components/ListDemo
+state selected="none"
+fetch items = "/rows.json"
+computed rows=items||[]
+
+main
+  ListDemo items=rows selectItem=setSelected
+  p "Selected: #{selected}" role=status
