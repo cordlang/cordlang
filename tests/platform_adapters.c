@@ -53,10 +53,12 @@ static void norm(const char *path, const char *expected) {
   free(out);
 }
 
+#ifndef _WIN32
 static void walked(const char *abs, const char *rel, void *ud) {
   assert(abs && rel && strstr(rel, "deep.cord"));
   (*(int *)ud)++;
 }
+#endif
 
 static void fs_regression(const char *temp) {
   norm("./src/./app.cord", "src/app.cord");
