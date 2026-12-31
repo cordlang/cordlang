@@ -1,0 +1,14 @@
+state user="",pin="",status=0
+computed valid=user==="demo"&&pin==="1234"?2:1
+computed rejected=status===1
+computed accepted=status===2
+main
+  h1 "Workspace"
+  form @submit=setStatus(valid)
+    input text bind=user aria-label="User"
+    input password bind=pin aria-label="Code"
+    @submit "Enter"
+  if rejected
+    p "Invalid demo details"
+  if accepted
+    link "Records" to=/records

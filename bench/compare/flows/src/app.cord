@@ -1,0 +1,2 @@
+route / => pages/HomePage
+route /records => pages/Records

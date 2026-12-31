@@ -55,7 +55,7 @@ La [base de este corte](https://github.com/cordlang/cordlang/tree/4c42baf1c3adce
 - [x] **Selección hijo → padre en `list_if`.** En la integración preliminar local, siete implementaciones mostraron los IDs correctos con ratón y teclado y el mutante reveló el ID incorrecto. El gate `c06-behavior` vuelve a verificar el SHA publicado. [Comandos y contrato](bench/compare/README.md#list-selection-in-chromium).
 - [ ] Resolver por separado si el lenguaje permite referencias externas no declaradas antes de cambiar el checker. Pasar la prueba de `items` y `selectItem` declarados no resuelve esa decisión.
 - [ ] Completar las referencias Vue manuales del corpus. Esta entrega añade solo la de [lista](bench/compare/cases/list_if/ListIf.vue), con los mismos datos y acciones, no estilos idénticos.
-- [ ] Ampliar el corpus con inicio de sesión, formulario con error remoto, panel de dos rutas y CRUD con búsqueda. Exigir una prueba de usuario común antes de publicar una comparación.
+- [x] [Flujo de desarrollo](tests/flows_browser.py) de acceso simulado, dos rutas, error remoto de opciones y CRUD local de un registro con búsqueda. Sin ratios de tokens para este flujo.
 - [ ] Publicar CSV verificado para todo el corpus. El [reporte de fuentes](bench/compare/source-report.cjs) separa componente y fixture con padre/datos, registra SHA, tokens y hashes; solo la lista puede recibir ratios con evidencia funcional del mismo SHA. No traslada su resultado a otros casos.
 - [x] Separar [tiempo del compilador](bench/README.md), [bytes de fuente y de salida](bench/compare/README.md) y [consumo de sesión](docs/TOKEN_ECONOMY.md). Los tiempos ruidosos no son un gate obligatorio por PR.
 

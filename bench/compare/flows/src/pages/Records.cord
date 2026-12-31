@@ -1,0 +1,17 @@
+state draft="",saved="",query=""
+fetch options="/options.json"
+computed visible=saved&&saved.includes(query)
+main
+  h1 "Records"
+  form @submit=setSaved(draft)
+    input text bind=draft aria-label="Record"
+    @submit "Save"
+  input search bind=query aria-label="Search"
+  if visible
+    p "#{saved}"
+    btn "Delete" @click=setSaved("")
+  if optionsError
+    p "Options unavailable"
+  if options
+    p "Options available"
+  link "Home" to=/
