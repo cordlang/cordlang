@@ -81,3 +81,17 @@ With Python Playwright and Chromium installed, run `bash tests/run_counter_brows
 ### Prompt budget
 
 Running from this checkout without project presets, `cordlang ai context --mini` uses 127 tokens instead of 1,230 on o200k_base and 125 instead of 1,211 on cl100k_base. The short guide omits detailed contracts for advanced tasks. Use it for small edits. Request the full guide when dealing with routing, design tokens or external libraries. This reduction applies only to the context snippet. Agent retries, tool output and total cost per completed site remain unmeasured.
+
+### Development corpus and memory
+
+Run `python3 tests/corpus_browser.py /tmp/corpus.json` in a clean checkout after building the CLI.
+Pass `--corpus /tmp/corpus.json` to source-report alongside the list evidence.
+Counter covers four targets and manual React/Svelte, catalog covers four and manual React,
+and Loma covers the same five at three widths. Functional checks do not imply visual parity.
+Without that optional evidence the report retains the list-only contract.
+
+Run `python3 bench/compare/memory.py` for a JSON line per case and backend.
+Each compilation runs in a fresh process. The five rss_bytes readings are process
+resident bytes after each phase, including allocator and shared pages, not per-phase
+allocations or high-water marks. Unsupported platforms report null. Sampling time
+is excluded from the phase ticks. The pool metric covers node blocks only.

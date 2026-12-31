@@ -1,5 +1,5 @@
 #include "application/compiler/compile_service.h"
-#include <time.h>
+#include "compile_profile.h"
 #include "application/ports/backend_port.h"
 #include "application/ports/compiler_port.h"
 #include "application/ports/fs_port.h"
@@ -140,7 +140,7 @@ char *compile_service_file_with_passes(const char *cord_path,
 
   const char *profile = getenv("CORDLANG_PROFILE");
   int measure = profile && strcmp(profile, "1") == 0;
-  clock_t begin = measure ? clock() : 0;
+  CompileProfile stats = {.start = measure ? clock() : 0};
   /* Project-aware: resolve `use` and route module paths */
   CompileResult result = compiler_parse_project(cord_path);
   if (!result.ok || !result.ast) {
@@ -150,7 +150,7 @@ char *compile_service_file_with_passes(const char *cord_path,
     return NULL;
   }
 
-  clock_t parsed = measure ? clock() : 0;
+  if (measure) phase_end(&stats, 0);
   /* Merge config passes + CLI passes (CLI last). */
   char **cfg_names = NULL;
   int n_cfg = 0;
@@ -165,9 +165,9 @@ char *compile_service_file_with_passes(const char *cord_path,
   }
 
   /* IR-first: AST → IR → optional passes → backend */
-  clock_t configured = measure ? clock() : 0;
+  if (measure) phase_end(&stats, 1);
   IrProgram *ir = ir_from_ast(result.ast->root, cord_path);
-  clock_t lowered = measure ? clock() : 0;
+  if (measure) phase_end(&stats, 2);
   if (ir && n_all > 0) {
     IrProgram *transformed_ir = ir_pass_apply(ir, all, n_all);
     if (!transformed_ir) {
@@ -181,7 +181,7 @@ char *compile_service_file_with_passes(const char *cord_path,
   }
   free(all);
   ir_pass_names_free(cfg_names, n_cfg);
-  clock_t transformed = measure ? clock() : 0;
+  if (measure) phase_end(&stats, 3);
 
   char *out = NULL;
   if (want_ir) {
@@ -192,14 +192,8 @@ char *compile_service_file_with_passes(const char *cord_path,
     out = backend->generate(result.ast->root);
   }
   if (measure && out) {
-    clock_t emitted = clock();
-    fprintf(stderr, "{\"profile_version\":1,\"ticks_per_second\":%ld,"
-            "\"project\":%ld,\"config\":%ld,\"lower\":%ld,\"passes\":%ld,"
-            "\"emit\":%ld,\"bytes\":%zu,\"ir_nodes\":%zu,\"ir_pool_bytes\":%zu}\n",
-            (long)CLOCKS_PER_SEC, (long)(parsed - begin),
-            (long)(configured - parsed), (long)(lowered - configured),
-            (long)(transformed - lowered), (long)(emitted - transformed), strlen(out),
-            ir ? ir->node_count : 0, ir ? ir->reserved_bytes : 0);
+    phase_end(&stats, 4);
+    write_profile(&stats, ir, strlen(out));
   }
   ir_free(ir);
   compiler_result_free(&result);

@@ -218,6 +218,7 @@ jobs:
           set -euo pipefail
           exec > >(tee "$RUN/logs/build-unit.log") 2>&1
           make -j"$(nproc)"
+          python3 bench/compare/memory.py > "$RUN/logs/memory.jsonl"
           python3 tests/list_if_mutation.py
           node tests/source_report.cjs
 
