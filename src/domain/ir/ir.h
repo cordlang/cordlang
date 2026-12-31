@@ -59,6 +59,7 @@ typedef struct {
   IrType type;
 } IrOperand;
 typedef struct {
+  const char *source; /* normalized expression before target lowering */
   size_t count, capacity;
   int opaque;
   IrOperand items[];

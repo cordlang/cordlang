@@ -51,7 +51,7 @@ IrProgram *ir_from_ast(Node *ast_root, const char *entry_file) {
     return NULL;
   }
   map_source(program, program->root, source_id(program, program->entry_file));
-  ir_analyze_expressions(program->root);
+  ir_analyze_expressions(program);
   return program;
 }
 

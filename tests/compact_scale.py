@@ -95,8 +95,8 @@ with tempfile.TemporaryDirectory() as folder:
     for target in ('react','svelte','vue','esm'):
         out = run(actions,'compile','--backend',target)
         for marker in ('cord-ui-panel','cord-ui-stack','cord-ui-badge','cord-ui-tiles',
-                       'cord-ui-toolbar','cord-ui-banner','setCount(count + 1)','setOpen(!open)','Save'):
-            assert marker in out, (marker,target,out)
+                       'cord-ui-toolbar','cord-ui-banner','setCount(prev => prev + 1)','setOpen(prev => !prev)','Save'):
+            assert marker in out.replace('&gt;', '>'), (marker,target,out)
     run('def App\n  @step missing 1 "Go"\n','check',error='declared state')
     run('def App\n  @short bad name 0\n','check',error='length')
     run('def App\n  @basket x x rows bag id price\n','check',error='must differ')

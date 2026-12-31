@@ -47,6 +47,23 @@ def exercise(browser, url, offline):
         page.get_by_label('Search').fill('')
         expect(text('Ana')).to_have_count(0)
         expect(text('Delete')).to_have_count(0)
+        # A single JS task dispatches all clicks before a queued render.
+        def batch(*buttons):
+            page.evaluate("""names => {
+              for (const name of names) {
+                const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === name);
+                if (!b) throw Error(name);
+                b.click();
+              }
+            }""", list(buttons))
+        batch('Raise', 'Raise', 'Flip', 'Flip')
+        expect(text('Score 4')).to_be_visible()
+        expect(text('Idle')).to_be_visible()
+        batch('Raise', 'Clear', 'Raise', 'Flip')
+        expect(text('Score 2')).to_be_visible()
+        expect(text('Active')).to_be_visible()
+        batch('Raise', 'Clear')
+        expect(text('Score 0')).to_be_visible()
         text('Home').click()
         expect(text('Workspace')).to_be_visible()
         assert not errors, errors

@@ -251,7 +251,7 @@ def Example
           @step count 1 "Add"
 ```
 
-These directives expand to native elements and scoped classes. Containers accept child markup. Avoid explicit class attributes on the containers. Customize theme tokens and spacing through CSS as listed in [the schema](schema/semantic.json). The two actions require declared local state. Use booleans for toggles and numbers for increments. Use one event per button. Updates use the same snapshot semantics as explicit setter calls. The IR dump records the state read and written by each compact action.
+These directives expand to native elements and scoped classes. Containers accept child markup. Avoid explicit class attributes on the containers. Customize theme tokens and spacing through CSS as listed in [the schema](schema/semantic.json). The two actions require declared local state. Use booleans for toggles and numbers for increments. Use one event per button. As of C10, @step and @toggle use functional updates in dispatch order. Two steps of 2 in one task add 4 and two flips restore the original value. Explicit setter expressions retain their original semantics. A reset between steps replaces all prior increments. The IR dump records the state read and written by each compact action.
 
 Before markup, `@short invalid name 3` tests trimmed length against a positive integer. Inside a form, `@submit "Save"` emits a primary submit button. The `@basket selected total products bag code price` declaration derives selected rows and their total in source order. It requires unique single-character product codes, numeric prices and a string holding one code per unit. Keep explicit keyed data structures for arbitrary identifiers.
 

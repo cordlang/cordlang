@@ -1,4 +1,5 @@
-#include "domain/ir/ir.h"
+#include "domain/ir/ir_internal.h"
+#include <stdio.h>
 #include <string.h>
 /* ── walk helpers ───────────────────────────────────────── */
 
@@ -130,6 +131,7 @@ static IrExpr *lower_expr(const char *src, const Scope *scope) {
   if (opaque) count = 0;
   IrExpr *expr = calloc(1, sizeof *expr + count * sizeof(IrOperand));
   if (!expr) abort();
+  expr->source = src;
   expr->capacity = count;
   if (opaque) {
     expr->opaque = 1;
@@ -163,7 +165,27 @@ static IrExpr *lower_expr(const char *src, const Scope *scope) {
   return expr;
 }
 
-static void analyze_tree(IrNode *n, const Scope *outer) {
+/* Only compiler-created actions opt into cumulative updates. Retain the
+ * normalized source for effect analysis and use the same updater on all targets. */
+static void lower_action(IrProgram *program, IrNode *node) {
+  const IrExpr *expr = node->expression;
+  if (!expr || expr->opaque || expr->count < 5 || !node->value2) return;
+  const IrOperand *setter = &expr->items[0];
+  const IrOperand *operand = &expr->items[expr->count - 2];
+  char code[160];
+  int len;
+  if (node->action == ACTION_TOGGLE)
+    len = snprintf(code, sizeof code, "%.*s(prev => !prev)", (int)setter->length, expr->source);
+  else if (node->action == ACTION_INCREMENT && operand->type == IR_NUMBER)
+    len = snprintf(code, sizeof code, "%.*s(prev => prev + %.*s)",
+                   (int)setter->length, expr->source, (int)operand->length,
+                   expr->source + operand->offset);
+  else return;
+  if (len < 0 || (size_t)len >= sizeof code) abort();
+  node->value = ir_intern(program, code);
+}
+
+static void analyze_tree(IrProgram *program, IrNode *n, const Scope *outer) {
   switch (n->kind) {
     case IR_EVENT: case IR_COMPUTED: case IR_IF: case IR_FOR: case IR_INTERP:
     case IR_STATE:
@@ -174,10 +196,11 @@ static void analyze_tree(IrNode *n, const Scope *outer) {
       break;
     default: break;
   }
+  if (n->action != ACTION_NONE) lower_action(program, n);
   Scope local = {n, outer};
   const Scope *next = n->kind == IR_FOR || n->kind == IR_COMPONENT ||
                       n->kind == IR_LAYOUT ? &local : outer;
-  for (size_t i = 0; i < n->n_kids; ++i) analyze_tree(n->kids[i], next);
+  for (size_t i = 0; i < n->n_kids; ++i) analyze_tree(program, n->kids[i], next);
 }
 
-void ir_analyze_expressions(IrNode *root) { analyze_tree(root, NULL); }
+void ir_analyze_expressions(IrProgram *p) { analyze_tree(p, p->root, NULL); }

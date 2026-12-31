@@ -1,4 +1,4 @@
-state draft="",saved="",query=""
+state score=0,active=false,draft="",saved="",query=""
 fetch options="/options.json"
 computed visible=saved&&saved.includes(query)
 main
@@ -15,3 +15,11 @@ main
   if options
     p "Options available"
   link "Home" to=/
+  @step score 2 "Raise"
+  @toggle active "Flip"
+  btn "Clear" @click=setScore(0)
+  p "Score #{score}"
+  if active
+    p "Active"
+  else
+    p "Idle"
