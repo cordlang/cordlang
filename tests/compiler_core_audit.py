@@ -89,10 +89,27 @@ with tempfile.TemporaryDirectory() as folder:
     run("check", str(project / "app.cord"), cwd=sibling)
     for path in ("../project/app.cord", str(project / "app.cord")):
         assert "child" in run("compile", path, "--backend", "react", cwd=sibling)
+    (project / "parts").mkdir()
+    def assert_unique(imports, components):
+        code = ''.join(f'use ./{path}\n' for path in imports)
+        code += 'def Demo\n' + ''.join(f'  {name}\n' for name in components)
+        (project / "app.cord").write_text(code)
+        run("check", "app.cord", cwd=project)
+        tree = run("compile", "app.cord", "--ir", cwd=project)
+        for name in components:
+            assert tree.count("COMPONENT " + name) == 1, tree
+
+    assert_unique(["Child", "parts/../Child", "./Child"], ["Child"])
+    lower = project / "child.cord"
+    if lower.exists():
+        assert_unique(["Child", "child"], ["Child"])
+    else:
+        lower.write_text('def Lower\n  p "lower"\n')
+        assert_unique(["Child", "child"], ["Child", "Lower"])
     try:
         (project / "ChildAlias.cord").symlink_to(project / "Child.cord")
     except (OSError, NotImplementedError):
-        pass  # Windows symlink creation can require extra privileges.
+        print("SKIP file alias: symlinks unavailable")
     else:
         (project / "app.cord").write_text("use ./Child\nuse ./ChildAlias\ndef Demo\n  Child\n")
         run("check", "app.cord", cwd=project)
@@ -107,8 +124,7 @@ with tempfile.TemporaryDirectory() as folder:
     try:
         (project / "Jump.cord").symlink_to(sibling / "outside.cord")
     except (OSError, NotImplementedError):
-        # Windows runners may not grant symlink creation privileges.
-        pass
+        print("SKIP external link: symlinks unavailable")
     else:
         run("check", "app.cord", cwd=project, error="cannot resolve module")
         # Directory formatting must not follow symlinks and mutate other projects.
@@ -118,7 +134,7 @@ with tempfile.TemporaryDirectory() as folder:
         try:
             (project / "Back").symlink_to(project, target_is_directory=True)
         except OSError:
-            pass
+            print("SKIP directory symlink: unavailable")
         run("fmt", ".", cwd=project)
         assert outside.read_bytes() == original_outside
 
