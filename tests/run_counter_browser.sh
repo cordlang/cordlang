@@ -14,7 +14,7 @@ trap cleanup EXIT
 trap 'exit 1' INT TERM
 python3 - "${1:-counter}" <<'PY'
 import socket, sys
-for port in range(4173, 4178 if sys.argv[1] == "catalog" else 4177):
+for port in range(4173, 4178 if sys.argv[1] == "catalog" else 4179):
     with socket.socket() as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(('127.0.0.1', port))
@@ -38,7 +38,7 @@ esac
 if [[ ${1:-counter} == catalog ]]; then
   last=4177
 else
-  last=4176
+  last=4178
 fi
 port=4174
 for target in react svelte vue; do
@@ -55,6 +55,22 @@ if [[ $last == 4177 ]]; then
   (cd dist/react && npm run build -- --outDir reference)
   python3 -m http.server 4177 -b 127.0.0.1 -d dist/react/reference >"$tmp/reference.log" 2>&1 &
   pids+=("$!")
+else
+  for target in react svelte; do
+    if [[ $target == react ]]; then
+      port=4177
+      cp "$root/bench/compare/cases/counter/Counter.jsx" dist/react/src/components/
+      # The manual reference uses the React global supplied by its host.
+      sed -i 's|<head>|<head><script type="module" src="/ref.js"></script>|' dist/react/index.html
+      echo 'import React from "react"; globalThis.React = React;' >dist/react/ref.js
+    else
+      port=4178
+      cp "$root/bench/compare/cases/counter/Counter.svelte" dist/svelte/src/components/
+    fi
+    (cd "dist/$target" && npm run build -- --outDir reference)
+    python3 -m http.server "$port" -b 127.0.0.1 -d "dist/$target/reference" >"$tmp/ref-$target.log" 2>&1 &
+    pids+=("$!")
+  done
 fi
 python3 - "$last" <<'PY'
 import socket, sys, time
@@ -69,5 +85,6 @@ for port in range(4173,int(sys.argv[1])+1):
         raise SystemExit(f'Port {port} did not become ready')
 PY
 urls=(http://127.0.0.1:{4173,4174,4175,4176})
-if [[ $last == 4177 ]]; then urls+=(http://127.0.0.1:4177); fi
+urls+=(http://127.0.0.1:4177)
+if [[ $last == 4178 ]]; then urls+=(http://127.0.0.1:4178); fi
 python3 "$root/tests/${1:-counter}_browser.py" "${urls[@]}"

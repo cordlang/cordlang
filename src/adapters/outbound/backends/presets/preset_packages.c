@@ -96,7 +96,7 @@ static int inject_deps(char **pkg_json, const char *const *pkgs, int npkgs) {
                    "    \"%s\": \"^2.2.0\"", pkgs[i]);
     else if (strcmp(pkgs[i], "@lucide/svelte") == 0)
       n = snprintf(out + o, old_len + extra + 8 - o,
-                   "    \"%s\": \"^1.26.0\"", pkgs[i]);
+                   "    \"%s\": \"1.26.0\"", pkgs[i]);
     else
       n = snprintf(out + o, old_len + extra + 8 - o,
                    "    \"%s\": \"^1.0.0\"", pkgs[i]);

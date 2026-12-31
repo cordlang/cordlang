@@ -22,6 +22,10 @@ Base de la revisión: [1f11cf8](https://github.com/cordlang/cordlang/tree/1f11cf
 
 Los tres proyectos Vite 6.4.6 pasaron `--check`. La prueba instala el [contador comparado](bench/compare/cases/counter/) en la plantilla, abre cada destino, pulsa +, +, − y Reset, y comprueba las dos representaciones del valor. Los requisitos están en el README. No se midieron igualdad visual entre destinos, rendimiento en producción, coste de agentes reales ni compatibilidad en otros sistemas operativos.
 
+### Corte del 29 de diciembre de 2026: qué falta en `dev`
+
+La [base de este corte](https://github.com/cordlang/cordlang/tree/4c42baf1c3adce4215279ab989ccc1a424cafd0b) tiene el mismo árbol que el [merge en master](https://github.com/cordlang/cordlang/commit/d1145317bc25bfea7a1b74af35363dbb0f6382ea). Su [CI post-merge](https://github.com/cordlang/cordlang/actions/runs/52667986179) comprobó los goldens de Windows, Ubuntu y ASAN; no fue una prueba de selección de listas. El [plan de esta entrega](resource.md) cubre únicamente `list_if.selection` de PR 2–3. No sustituye el histórico ni cierra C06.
+
 ### Decisiones para la próxima revisión
 
 1. Conservar cuatro destinos [oficiales](docs/BACKENDS.md). Congelar la incorporación de destinos mientras haya diferencias importantes en formularios y ciclo de vida.
@@ -42,15 +46,18 @@ Los tres proyectos Vite 6.4.6 pasaron `--check`. La prueba instala el [contador 
 | P2 · PR 7 | Instalación y paquetes reproducibles | PR 3 | Una instalación limpia funciona fuera del repositorio y las dependencias locales se restauran sin red. |
 | P2 · PR 8 | Piloto del registro remoto | PR 7 y revisión del diseño | El usuario puede fijar versiones, verificar contenido y volver al modo local. |
 
+**Avance comprobado:** PR 1 ya entregó el README, el recuento y la prueba del contador. PR 2–3 siguen parciales: el informe de CI ahora valida los cuatro casos del manifiesto y los flujos adicionales tienen pruebas de comportamiento. PR 4–5 tienen prototipos y pruebas parciales; PR 6 tuvo cero tareas resueltas en ambos brazos del piloto. PR 7–8 siguen sin demostrar sus criterios de aceptación.
+
 ## 2 · Medición justa del ahorro
 
 ### PR 2 · Hacer comparables las fuentes
 
-- [ ] Completar la prueba de selección de [list_if](bench/compare/cases/list_if/). La comparativa ya declara `items` y `selectItem` en Cord, JSX y Svelte. Antes de la corrección, el caso Cord omitía esas entradas y `check --json` devolvía `[]`. Determinar si el contrato permite referencias externas antes de cambiar el checker. Montar un padre que suministre dos elementos y muestre el ID seleccionado.
-- [ ] Añadir referencias Vue escritas a mano. Para cada versión fijar textos, acciones, datos, estilos visibles y dependencias. Mantener por separado los componentes aislados y los proyectos completos.
-- [ ] Ampliar el corpus con inicio de sesión, formulario con error remoto, panel de dos rutas y CRUD con búsqueda. Exigir una prueba de usuario común antes de publicar una comparación.
-- [ ] Publicar CSV con commit, caso, ruta, bytes UTF-8, tokenizador, versión, tokens y resultado. Normalizar CRLF a LF y conservar el salto de línea final. El cálculo por caso es `100 × (1 − tokens_cord / tokens_referencia)`. Conservar resultados negativos.
-- [ ] Separar el [tiempo del compilador](bench/README.md), el tamaño de la fuente y el tamaño del artefacto generado. Mantener los tiempos ruidosos fuera de las comprobaciones obligatorias de cada PR.
+- [x] **Selección hijo → padre en `list_if`.** En la integración preliminar local, siete implementaciones mostraron los IDs correctos con ratón y teclado y el mutante reveló el ID incorrecto. El gate `c06-behavior` vuelve a verificar el SHA publicado. [Comandos y contrato](bench/compare/README.md#list-selection-in-chromium).
+- [ ] Resolver por separado si el lenguaje permite referencias externas no declaradas antes de cambiar el checker. Pasar la prueba de `items` y `selectItem` declarados no resuelve esa decisión.
+- [ ] Completar las referencias Vue manuales del corpus. Esta entrega añade solo la de [lista](bench/compare/cases/list_if/ListIf.vue), con los mismos datos y acciones, no estilos idénticos.
+- [x] [Flujo de desarrollo](tests/flows_browser.py) de acceso simulado, dos rutas, formulario con 422, reintento y respuesta tardía, historial y CRUD local con búsqueda y fila secundaria. Sin ratios de tokens para este flujo.
+- [x] Publicar CSV verificado para los cuatro casos del manifiesto de desarrollo. El [reporte de fuentes](bench/compare/source-report.cjs) separa componente y fixture con padre/datos, registra SHA, tokens y hashes; cada caso exige evidencia propia del mismo SHA. Las muestras de reserva se validan por separado y no generan ratios.
+- [x] Separar [tiempo del compilador](bench/README.md), [bytes de fuente y de salida](bench/compare/README.md) y [consumo de sesión](docs/TOKEN_ECONOMY.md). Los tiempos ruidosos no son un gate obligatorio por PR.
 
 ### PR 6 · Del archivo al coste por tarea resuelta
 
@@ -69,6 +76,8 @@ Ejecutar los mismos requisitos y pruebas ocultas con dos estrategias. Una genera
 ## 3 · Contrato entre el lenguaje y los frameworks
 
 ### PR 3 · Convertir comportamientos en pruebas
+
+La prueba de lista aplica los tres niveles a una sola operación en Chromium; no cierra la matriz global, los otros escenarios ni Firefox/WebKit.
 
 Partir de [la arquitectura](docs/ARCHITECTURE.md) y de `src/domain/ir/ir.h`. Para cada operación documentar qué se lee, qué cambia, qué evento la inicia, qué estado se conserva y cuándo se libera un recurso. Localizar cada diagnóstico en el archivo y rango originales. Evitar E/S dentro del dominio.
 

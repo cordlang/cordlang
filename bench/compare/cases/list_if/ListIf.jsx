@@ -1,5 +1,7 @@
+import { useState } from "react";
+
 export default function ListDemo({ title = "Items", items = [], selectItem }) {
-  const [showHint, setShowHint] = React.useState(1);
+  const [showHint] = useState(1);
   return (
     <div className="flex flex-col gap-4 p-6">
       <h1 className="text-2xl font-bold">{title}</h1>

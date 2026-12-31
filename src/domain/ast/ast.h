@@ -76,6 +76,7 @@ typedef struct Node {
   char *value2;
   int line;
   int col;
+  int end_col; /* Exclusive byte column at end of source line. */
 } Node;
 
 Node *node_create(NodeType type, const char *value, int line, int col);

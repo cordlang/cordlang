@@ -1,0 +1,424 @@
+## Parcel | Mass=4 | Quote | Freight 17
+state kg="",price=0
+input number bind=kg aria-label="Mass"
+btn "Quote" @click=setPrice(5+kg*3)
+p "Freight #{price}"
+
+## Reading | Next | Next | Bookmark | Saved page 3
+state page=1,mark=0
+@step page 1 "Next"
+btn "Bookmark" @click=setMark(page)
+p "Saved page #{mark}"
+
+## Ballot | Apricot | Cast | You voted Apricot
+state pick="",sent=false
+btn "Apricot" @click=setPick("Apricot")
+btn "Pear" @click=setPick("Pear")
+btn "Cast" @click=setSent(true)
+if sent
+  p "You voted #{pick}"
+
+## Consent | Accept | Continue | Welcome
+state agreed=false,ready=false
+@toggle agreed "Accept"
+btn "Continue" @click=setReady(agreed)
+if ready
+  h1 "Welcome"
+
+## Initials | First=Lina | Last=Diaz | LD
+state first="",last=""
+computed badge=first.slice(0,1)+last.slice(0,1)
+input text bind=first aria-label="First"
+input text bind=last aria-label="Last"
+strong "#{badge}"
+
+## Parking | Enter | Enter | Leave | Free 9
+state free=10
+btn "Enter" @click=setFree(free-1)
+@step free 1 "Leave"
+p "Free #{free}"
+
+## Delivery | Region=North | Check | Overnight
+state region="",result=""
+computed zone=region==="North"?"Overnight":"Standard"
+input text bind=region aria-label="Region"
+btn "Check" @click=setResult(zone)
+p "#{result}"
+
+## Dice | Six | Two | Undo | Roll 6
+state log=""
+btn "Six" @click=setLog(log+"6")
+btn "Two" @click=setLog(log+"2")
+btn "Undo" @click=setLog(log.slice(0,-1))
+p "Roll #{log}"
+
+## Invoice | Goods=120 | Apply | Due 108
+state amount="",discount=false
+computed due=discount?amount*0.9:amount
+input number bind=amount aria-label="Goods"
+@toggle discount "Apply"
+p "Due #{due}"
+
+## Briefing | Expand | Details | Gate B
+state show=false,detail=false
+@toggle show "Expand"
+if show
+  btn "Details" @click=setDetail(true)
+  if detail
+    p "Gate B"
+
+## Temperature | Celsius=25 | Fahrenheit 77
+state c=""
+computed f=c*9/5+32
+input number bind=c aria-label="Celsius"
+p "Fahrenheit #{f}"
+
+## Workspace | Folder=alpha | Create | Folder=beta | Open alpha
+state folder="",current=""
+form @submit=setCurrent(folder)
+  input text bind=folder aria-label="Folder"
+  @submit "Create"
+h2 "Open #{current}"
+
+## Scoreboard | Home goal | Away goal | Away goal | Result 1:2
+state home=0,away=0
+computed result=home+":"+away
+@step home 1 "Home goal"
+@step away 1 "Away goal"
+p "Result #{result}"
+
+## Gift | Message=Hello | Wrap | Gift: Hello
+state body="",wrapped=false
+input text bind=body aria-label="Message"
+@toggle wrapped "Wrap"
+if wrapped
+  strong "Gift: #{body}"
+else
+  p "Unwrapped"
+
+## Inventory | Ship | Ship | Stock low
+state stock=3
+computed low=stock<2
+btn "Ship" @click=setStock(stock-1)
+if low
+  p "Stock low"
+
+## Meeting | Start | Pause | Resume | Live
+state phase="Waiting"
+if phase==="Waiting"
+  btn "Start" @click=setPhase("Live")
+if phase==="Live"
+  btn "Pause" @click=setPhase("Paused")
+if phase==="Paused"
+  btn "Resume" @click=setPhase("Live")
+p "#{phase}"
+
+## Passwordless | Alias=ab | Validate | Too short
+state alias="",tried=false
+@short invalid alias 3
+input text bind=alias aria-label="Alias"
+btn "Validate" @click=setTried(true)
+if tried
+  @alert invalid "Too short"
+
+## Translator | Spanish | Next word | Casa
+state es=false,index=0
+computed word=es?(index?"Casa":"Sol"):(index?"House":"Sun")
+@toggle es "Spanish"
+@step index 1 "Next word"
+p "#{word}"
+
+## Split | People=4 | Total=84 | Each 21
+state guests="",bill=""
+computed part=guests>0?bill/guests:0
+input number bind=guests aria-label="People"
+input number bind=bill aria-label="Total"
+p "Each #{part}"
+
+## Archive | Archive item | Restore | Inbox
+state archived=false
+if archived
+  btn "Restore" @click=setArchived(false)
+else
+  p "Inbox"
+  btn "Archive item" @click=setArchived(true)
+
+## Playlist | Jazz | Rock | Jazz | Queue JRJ
+state queue=""
+btn "Jazz" @click=setQueue(queue+"J")
+btn "Rock" @click=setQueue(queue+"R")
+p "Queue #{queue}"
+
+## Coupon | Coupon=SAVE | Redeem | Accepted
+state key="",reply=""
+computed msg=key==="SAVE"?"Accepted":"Unknown"
+form @submit=setReply(msg)
+  input text bind=key aria-label="Coupon"
+  @submit "Redeem"
+p "#{reply}"
+
+## Layout | Wide | Preview | Size 960
+state width=320,preview=false
+btn "Wide" @click=setWidth(960)
+@toggle preview "Preview"
+if preview
+  p "Size #{width}"
+
+## Pantry | Add rice | Add tea | Remove rice | Pantry T
+state pantry=""
+btn "Add rice" @click=setPantry(pantry+"R")
+btn "Add tea" @click=setPantry(pantry+"T")
+btn "Remove rice" @click=setPantry(pantry.replace("R",""))
+p "Pantry #{pantry}"
+
+## Seating | Adults=2 | Children=3 | Seats 5
+state adults="",kids=""
+computed seats=adults*1+kids*1
+input number bind=adults aria-label="Adults"
+input number bind=kids aria-label="Children"
+p "Seats #{seats}"
+
+## Identity | Name=  Ana  | Normalize | Hello Ana
+state name="",clean=""
+input text bind=name aria-label="Name"
+btn "Normalize" @click=setClean(name.trim())
+p "Hello #{clean}"
+
+## Countdown | Tick | Tick | Finished
+state remaining=2
+computed done=remaining===0
+if done
+  p "Finished"
+else
+  btn "Tick" @click=setRemaining(remaining-1)
+
+## Support | Topic=Mail | Urgent | Send | High: Mail
+state topic="",urgent=false,ticket=""
+computed priority=urgent?"High: ":"Normal: "
+input text bind=topic aria-label="Topic"
+@toggle urgent "Urgent"
+btn "Send" @click=setTicket(priority+topic)
+p "#{ticket}"
+
+## CatalogSearch | Find=lamp | Oak lamp
+state query=""
+computed matches=query&&"Oak lamp".includes(query)
+input search bind=query aria-label="Find"
+if matches
+  p "Oak lamp"
+
+## Donation | Ten | Twenty | Match | Pledged 60
+state pledged=0
+@step pledged 10 "Ten"
+@step pledged 20 "Twenty"
+btn "Match" @click=setPledged(pledged*2)
+p "Pledged #{pledged}"
+
+## Quiz | Blue | Grade | Correct
+state answer=0,graded=false
+btn "Blue" @click=setAnswer(1)
+btn "Red" @click=setAnswer(2)
+btn "Grade" @click=setGraded(true)
+if graded
+  if answer===1
+    p "Correct"
+  else
+    p "Incorrect"
+
+## Planner | Day=Mon | Note=Run | Schedule | Mon / Run
+state day="",note="",event=""
+input text bind=day aria-label="Day"
+input text bind=note aria-label="Note"
+btn "Schedule" @click=setEvent(day+" / "+note)
+p "#{event}"
+
+## Balance | Deposit | Withdraw | Withdraw | Balance 14
+state funds=10
+@step funds 10 "Deposit"
+btn "Withdraw" @click=setFunds(funds-3)
+strong "Balance #{funds}"
+
+## Converter | Minutes=125 | Seconds 7500
+state minutes=""
+computed seconds=minutes*60
+input number bind=minutes aria-label="Minutes"
+p "Seconds #{seconds}"
+
+## Compare | Left=A | Right=A | Same
+state left="",right=""
+computed equal=left&&left===right
+input text bind=left aria-label="Left"
+input text bind=right aria-label="Right"
+if equal
+  p "Same"
+
+## Journey | Board | Arrive | Trip complete
+state station=0
+btn "Board" @click=setStation(1)
+if station===1
+  btn "Arrive" @click=setStation(2)
+if station===2
+  p "Trip complete"
+
+## Packing | Pack bag | Pack coat | Ready to travel
+state bag=false,coat=false
+computed ready=bag&&coat
+@toggle bag "Pack bag"
+@toggle coat "Pack coat"
+if ready
+  p "Ready to travel"
+
+## Slug | Title=Blue Sky | blue-sky
+state title=""
+computed slug=title.toLowerCase().replace(" ","-")
+input text bind=title aria-label="Title"
+p "#{slug}"
+
+## Checklist | Complete | Clear completed | No tasks
+state checked=false,removed=false
+@toggle checked "Complete"
+btn "Clear completed" @click=setRemoved(checked)
+if removed
+  p "No tasks"
+else
+  p "Call Sam"
+
+## Bakery | Bread | Cake | Cake | Bill 13
+state bread=0,cakes=0
+computed sum=bread*3+cakes*5
+@step bread 1 "Bread"
+@step cakes 1 "Cake"
+p "Bill #{sum}"
+
+## Pairing | Host=desk | Port=8080 | Connect | desk:8080
+state host="",port="",endpoint=""
+input text bind=host aria-label="Host"
+input text bind=port aria-label="Port"
+btn "Connect" @click=setEndpoint(host+":"+port)
+p "#{endpoint}"
+
+## Notes | Draft=First | Save | Draft=Second | Revert | Preview First
+state draft="",saved=""
+input text bind=draft aria-label="Draft"
+btn "Save" @click=setSaved(draft)
+btn "Revert" @click=setDraft(saved)
+p "Preview #{draft}"
+
+## CountdownClock | Hour=23 | Next hour | Hour 0
+state time=""
+input number bind=time aria-label="Hour"
+btn "Next hour" @click=setTime((time*1+1)%24)
+p "Hour #{time}"
+
+## Rental | Nights=3 | Weekend | Cost 260
+state nights="",extra=false
+computed cost=nights*80+(extra?20:0)
+input number bind=nights aria-label="Nights"
+@toggle extra "Weekend"
+p "Cost #{cost}"
+
+## Survey | Good | Good | Bad | Votes 3
+state good=0,bad=0
+computed votes=good+bad
+@step good 1 "Good"
+@step bad 1 "Bad"
+p "Votes #{votes}"
+
+## Color | Red | Green | Mix RG
+state paint=""
+btn "Red" @click=setPaint("R")
+btn "Green" @click=setPaint(paint+"G")
+btn "Wash" @click=setPaint("")
+p "Mix #{paint}"
+
+## Inbox | Receive | Receive | Read all | Receive | Unread 1
+state unread=0
+@step unread 1 "Receive"
+btn "Read all" @click=setUnread(0)
+p "Unread #{unread}"
+
+## Journal | Entry=day | Append | Entry=night | Append | day;night;
+state line="",history=""
+input text bind=line aria-label="Entry"
+btn "Append" @click=setHistory(history+line+";")
+p "#{history}"
+
+## Badge | Handle=dev | Uppercase | DEV
+state handle="",upper=false
+computed display=upper?handle.toUpperCase():handle
+input text bind=handle aria-label="Handle"
+@toggle upper "Uppercase"
+p "#{display}"
+
+## Feedback | Comment=Thanks | Characters 6
+state comment=""
+computed chars=comment.length
+input text bind=comment aria-label="Comment"
+p "Characters #{chars}"
+
+## Course | Finish lesson | Finish lesson | Progress 50%
+state lessons=0
+computed progress=lessons*25+"%"
+@step lessons 1 "Finish lesson"
+p "Progress #{progress}"
+
+## Order | Select meal | Add drink | Order meal and drink
+state meal="",drink=false
+computed order=drink?meal+" and drink":meal
+btn "Select meal" @click=setMeal("meal")
+@toggle drink "Add drink"
+p "Order #{order}"
+
+## Budget | Expense=36 | Pay | Expense=14 | Pay | Available 50
+state money=100,expense=""
+input number bind=expense aria-label="Expense"
+btn "Pay" @click=setMoney(money-expense)
+p "Available #{money}"
+
+## Team | Captain=Ada | Add member | Team Ada + 1
+state captain="",members=0
+input text bind=captain aria-label="Captain"
+@step members 1 "Add member"
+p "Team #{captain} + #{members}"
+
+## Address | City=Cali | Country=CO | Format | Cali, CO
+state city="",country="",address=""
+input text bind=city aria-label="City"
+input text bind=country aria-label="Country"
+btn "Format" @click=setAddress(city+", "+country)
+p "#{address}"
+
+## Streak | Win | Win | Loss | Win | Streak 1
+state streak=0
+@step streak 1 "Win"
+btn "Loss" @click=setStreak(0)
+p "Streak #{streak}"
+
+## Review | Start review | Approve | Published
+state review=false,published=false
+btn "Start review" @click=setReview(true)
+if review
+  btn "Approve" @click=setPublished(true)
+if published
+  p "Published"
+
+## Limits | Quantity=11 | Over capacity
+state qty=""
+computed overflow=qty>10
+input number bind=qty aria-label="Quantity"
+if overflow
+  p "Over capacity"
+
+## Rating | Star | Star | Star | Submit rating | Rating 3
+state stars=0,submitted=0
+@step stars 1 "Star"
+btn "Submit rating" @click=setSubmitted(stars)
+p "Rating #{submitted}"
+
+## TaskBoard | Task=Build | Assign | Done | Completed Build
+state title="",assigned="",done=false
+input text bind=title aria-label="Task"
+btn "Assign" @click=setAssigned(title)
+@toggle done "Done"
+if done
+  p "Completed #{assigned}"

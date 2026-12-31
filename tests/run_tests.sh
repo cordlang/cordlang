@@ -406,7 +406,7 @@ for be in react svelte vue; do
     if [[ "$be" == "react" ]] && grep -q 'lucide-react\|framer-motion\|recharts' "$pkg"; then
       echo "PASS: react package.json merged preset deps"
       passed=$((passed + 1))
-    elif [[ "$be" == "svelte" ]] && grep -q '@lucide/svelte\|lucide-svelte' "$pkg"; then
+    elif [[ "$be" == "svelte" ]] && grep -Fq '"@lucide/svelte": "1.26.0"' "$pkg"; then
       echo "PASS: svelte package.json merged preset deps"
       passed=$((passed + 1))
     elif [[ "$be" == "vue" ]] && grep -q 'lucide-vue-next' "$pkg"; then

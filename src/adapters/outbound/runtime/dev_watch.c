@@ -1,4 +1,8 @@
 /* Feature-test macros must precede system headers (glibc / POSIX). */
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+/* Expose Darwin stat fields even with the build-wide POSIX feature level. */
+#define _DARWIN_C_SOURCE 1
+#endif
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L
 #endif

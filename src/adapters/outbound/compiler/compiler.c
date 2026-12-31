@@ -56,6 +56,31 @@ static void snapshot_save(const char *source, size_t length, const AST *ast) {
   *s = (ParseSnapshot){bytes, length, node_clone(ast->root)};
 }
 
+static void annotate_line(Node *node, const int *ends, size_t lines) {
+  if (!node) return;
+  if (node->line > 0 && (size_t)node->line <= lines)
+    node->end_col = ends[node->line - 1];
+  for (size_t i = 0; i < node->children_len; ++i)
+    annotate_line(node->children[i], ends, lines);
+}
+
+static void source_lines(Node *root, const char *text, size_t length) {
+  size_t count = 1;
+  for (size_t i = 0; i < length; ++i) count += text[i] == '\n';
+  int *ends = calloc(count, sizeof *ends);
+  if (!ends) return;
+  size_t start = 0, line = 0;
+  for (size_t i = 0; i <= length; ++i) {
+    if (i < length && text[i] != '\n') continue;
+    size_t end = i;
+    if (end > start && text[end - 1] == '\r') --end;
+    ends[line++] = (int)(end - start + 1);
+    start = i + 1;
+  }
+  annotate_line(root, ends, count);
+  free(ends);
+}
+
 CompileResult compiler_parse_source(const char *source, size_t source_len) {
   CompileResult result = {0};
   int cache = session_enabled && source && source_len <= SNAPSHOT_BYTES;
@@ -89,6 +114,7 @@ CompileResult compiler_parse_source(const char *source, size_t source_len) {
 
   result.ok = 1;
   result.ast = ast;
+  if (ast && source) source_lines(ast->root, source, source_len);
   if (cache) snapshot_save(source, source_len, ast);
   parser_destroy(parser);
   lexer_destroy(lexer);

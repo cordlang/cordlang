@@ -1,0 +1,8 @@
+def Validation
+  fetch result="/validation.json"
+  if resultLoading
+    p "Checking"
+  if resultError
+    p "Review failed" role=alert
+  if result
+    p "Review passed" role=status

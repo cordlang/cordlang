@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "id": "counter",
+      "family": "state",
+      "split": "development",
+      "oracle": null,
+      "scopes": [
+        "component"
+      ],
+      "shared": [],
+      "implementations": [
+        {
+          "id": "cord-react",
+          "target": "react",
+          "reference": "manual-react",
+          "component": [
+            "bench/compare/cases/counter/app.cord"
+          ]
+        },
+        {
+          "id": "cord-svelte",
+          "target": "svelte",
+          "reference": "manual-svelte",
+          "component": [
+            "bench/compare/cases/counter/app.cord"
+          ]
+        },
+        {
+          "id": "manual-react",
+          "target": "react",
+          "reference": null,
+          "component": [
+            "bench/compare/cases/counter/Counter.jsx"
+          ]
+        },
+        {
+          "id": "manual-svelte",
+          "target": "svelte",
+          "reference": null,
+          "component": [
+            "bench/compare/cases/counter/Counter.svelte"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "list_if",
+      "family": "collection",
+      "split": "development",
+      "oracle": "list_if.selection",
+      "scopes": [
+        "component",
+        "project"
+      ],
+      "project_view": "authored_fixture",
+      "shared": [
+        "bench/compare/cases/list_if/host/rows.json"
+      ],
+      "implementations": [
+        {
+          "id": "cord-esm",
+          "target": "esm",
+          "reference": null,
+          "component": [
+            "bench/compare/cases/list_if/app.cord"
+          ],
+          "host": [
+            "bench/compare/cases/list_if/host/HomePage.cord"
+          ]
+        },
+        {
+          "id": "cord-react",
+          "target": "react",
+          "reference": "manual-react",
+          "component": [
+            "bench/compare/cases/list_if/app.cord"
+          ],
+          "host": [
+            "bench/compare/cases/list_if/host/HomePage.cord"
+          ]
+        },
+        {
+          "id": "cord-svelte",
+          "target": "svelte",
+          "reference": "manual-svelte",
+          "component": [
+            "bench/compare/cases/list_if/app.cord"
+          ],
+          "host": [
+            "bench/compare/cases/list_if/host/HomePage.cord"
+          ]
+        },
+        {
+          "id": "cord-vue",
+          "target": "vue",
+          "reference": "manual-vue",
+          "component": [
+            "bench/compare/cases/list_if/app.cord"
+          ],
+          "host": [
+            "bench/compare/cases/list_if/host/HomePage.cord"
+          ]
+        },
+        {
+          "id": "manual-react",
+          "target": "react",
+          "reference": null,
+          "component": [
+            "bench/compare/cases/list_if/ListIf.jsx"
+          ],
+          "host": [
+            "bench/compare/cases/list_if/host/App.jsx"
+          ]
+        },
+        {
+          "id": "manual-svelte",
+          "target": "svelte",
+          "reference": null,
+          "component": [
+            "bench/compare/cases/list_if/ListIf.svelte"
+          ],
+          "host": [
+            "bench/compare/cases/list_if/host/App.svelte"
+          ]
+        },
+        {
+          "id": "manual-vue",
+          "target": "vue",
+          "reference": null,
+          "component": [
+            "bench/compare/cases/list_if/ListIf.vue"
+          ],
+          "host": [
+            "bench/compare/cases/list_if/host/App.vue"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog",
+      "family": "collection",
+      "split": "development",
+      "oracle": null,
+      "scopes": [
+        "component"
+      ],
+      "shared": [],
+      "implementations": [
+        {
+          "id": "cord-react",
+          "target": "react",
+          "reference": "manual-react",
+          "component": [
+            "tests/regression/catalog-branches/input.cord"
+          ]
+        },
+        {
+          "id": "manual-react",
+          "target": "react",
+          "reference": null,
+          "component": [
+            "bench/compare/Catalog.jsx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loma",
+      "family": "storefront",
+      "split": "development",
+      "oracle": null,
+      "scopes": [
+        "component",
+        "project"
+      ],
+      "project_view": "authored_ui_and_shared_assets",
+      "shared": [
+        "bench/storefront/cord/public/site.css",
+        "bench/storefront/cord/public/beans.json"
+      ],
+      "implementations": [
+        {
+          "id": "cord-react",
+          "target": "react",
+          "reference": "manual-react",
+          "component": [
+            "bench/storefront/cord/src/app.cord",
+            "bench/storefront/cord/src/pages/Shop.cord",
+            "bench/storefront/cord/src/components/Coffee.cord"
+          ]
+        },
+        {
+          "id": "manual-react",
+          "target": "react",
+          "reference": null,
+          "component": [
+            "bench/storefront/react/App.jsx"
+          ]
+        }
+      ]
+    }
+  ]
+}

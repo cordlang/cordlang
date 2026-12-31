@@ -1,0 +1,4 @@
+{
+  "name": "cord-flows",
+  "entry": "src/app.cord"
+}
