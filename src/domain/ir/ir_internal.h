@@ -8,6 +8,7 @@ struct IrBlock {
   IrNode nodes[64];
 };
 
+void ir_analyze_expressions(IrNode *root);
 char *ir_intern(IrProgram *program, const char *s);
 IrNode *ir_node_create(IrKind kind, const char *name, const char *value,
                        const char *value2, int line, int col, IrProgram *program);

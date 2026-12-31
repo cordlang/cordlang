@@ -61,6 +61,7 @@ void ir_add_kid(IrNode *parent, IrNode *child) {
 static void ir_node_free(IrNode *n) {
   if (!n) return;
   for (size_t i = 0; i < n->n_kids; i++) ir_node_free(n->kids[i]);
+  free(n->expression);
   free(n->kids);
   /* Interned strings remain valid until the program is destroyed. */
 }

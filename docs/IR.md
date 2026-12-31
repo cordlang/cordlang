@@ -166,3 +166,13 @@ not token-exact replacement boundaries. Synthetic nodes may have point ranges.
 Program-owned interned strings must be treated as immutable. The AST origin
 is borrowed. Call ir_free before freeing the AST. Memory profiles include
 the string index and file table as well as owned strings and child capacity.
+
+### Expression operands
+
+The expression IR stores ordered typed operands, source offsets and lengths for
+initializers, computed expressions, events, conditions, loops, effects and
+interpolations. The source view also shows local state reads and setter calls.
+Types describe the initial literal (number, boolean or string), not a guarantee
+that every later assignment has that type. Unknown initializers remain unknown.
+Member names and loop bindings do not count as component state. Unsupported
+host syntax is opaque. Operand order is lexical, not a runtime schedule.

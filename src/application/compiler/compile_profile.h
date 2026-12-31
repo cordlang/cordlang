@@ -56,10 +56,11 @@ static void write_profile(CompileProfile *p, IrProgram *ir, size_t bytes) {
   fprintf(stderr, "\"bytes\":%zu,\"ir_nodes\":%zu,\"ir_pool_bytes\":%zu,",
           bytes, ir ? ir->node_count : 0, ir ? ir->reserved_bytes : 0);
   IrMemory m = ir_memory(ir);
+  fprintf(stderr, "\"ir_expression_bytes\":%zu,", m.expression_bytes);
   fprintf(stderr, "\"ir_program_bytes\":%zu,\"ir_child_bytes\":%zu,"
           "\"ir_string_bytes\":%zu,\"ir_total_bytes\":%zu,",
           m.program_bytes, m.child_bytes, m.string_bytes,
-          m.program_bytes + m.pool_bytes + m.child_bytes + m.string_bytes);
+          m.program_bytes + m.pool_bytes + m.child_bytes + m.string_bytes + m.expression_bytes);
   fputs("\"rss_bytes\":{", stderr);
   for (int i = 0; i < 5; ++i) {
     fprintf(stderr, "%s\"%s\":", i ? "," : "", names[i]);

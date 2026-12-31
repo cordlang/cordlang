@@ -48,7 +48,24 @@ typedef enum {
 
 typedef unsigned IrFileId; /* one-based index, zero means unknown */
 
+typedef enum { IR_UNKNOWN, IR_NUMBER, IR_STRING, IR_BOOLEAN } IrType;
+typedef enum {
+  IR_OPERATOR, IR_LITERAL, IR_IDENTIFIER, IR_MEMBER, IR_CALL, IR_READ, IR_WRITE
+} IrOperandKind;
+typedef struct {
+  size_t offset, length;
+  const char *state;
+  IrOperandKind kind;
+  IrType type;
+} IrOperand;
+typedef struct {
+  size_t count, capacity;
+  int opaque;
+  IrOperand items[];
+} IrExpr;
+
 typedef struct IrNode {
+  IrExpr *expression;
   IrKind kind;
   StateAction action; /* event value2 is the read/write state for explicit actions */
   char *name;  /* tag, component name, hook kind */
@@ -81,7 +98,7 @@ IrProgram *ir_from_ast(Node *ast_root, const char *entry_file);
 void ir_free(IrProgram *p);
 
 typedef struct {
-  size_t program_bytes, pool_bytes, child_bytes, string_bytes;
+  size_t program_bytes, pool_bytes, child_bytes, string_bytes, expression_bytes;
 } IrMemory;
 
 IrMemory ir_memory(const IrProgram *program);

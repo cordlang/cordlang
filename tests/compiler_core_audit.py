@@ -68,6 +68,15 @@ with tempfile.TemporaryDirectory() as folder:
     ir = run("compile", entry.name, "--ir", cwd=root)
     assert ('x' * 4000) + 'tail")' in ir, len(ir)
 
+    check('def Demo\n  state n=1,flag=false\n  computed twice=n*2\n'
+          '  btn "Go" @click=setN(n+row.n)\n  btn "Flip" @click=setFlag(!flag)\n'
+          '  btn "Zero" @click=setN(0)\n  btn "Host" @click=row.setN(1)\n')
+    typed = subprocess.check_output([CLI, "compile", entry.name, "--ir"], cwd=root,
+                                    env=dict(os.environ, CORDLANG_IR_SOURCES="1"), text=True)
+    assert typed.count("[read=n:number]") == 2, typed
+    assert typed.count("[write=n:number]") == 2, typed
+    assert "[write=flag:boolean] [read=flag:boolean]" in typed, typed
+
     # Formatter was destructive for >8191 characters, mixed tab/space indent,
     # and raw tabs inside quoted text. Preserve parsed hierarchy and literals.
     original = 'def Demo\n    div\n\t  p "' + ("x" * 12000) + '\tend"  \n'

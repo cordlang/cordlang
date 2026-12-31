@@ -51,6 +51,7 @@ IrProgram *ir_from_ast(Node *ast_root, const char *entry_file) {
     return NULL;
   }
   map_source(program, program->root, source_id(program, program->entry_file));
+  ir_analyze_expressions(program->root);
   return program;
 }
 
@@ -70,6 +71,8 @@ void ir_free(IrProgram *program) {
 /* Requested live storage, excluding allocator bookkeeping and borrowed AST. */
 static void account_node(const IrNode *node, IrMemory *m) {
   if (!node) return;
+  if (node->expression)
+    m->expression_bytes += sizeof(IrExpr) + node->expression->capacity * sizeof(IrOperand);
   m->child_bytes += node->cap * sizeof *node->kids;
   for (size_t i = 0; i < node->n_kids; i++) account_node(node->kids[i], m);
 }
