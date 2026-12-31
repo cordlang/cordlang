@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import time
 
 from playwright.sync_api import sync_playwright, expect
 
@@ -21,6 +20,17 @@ def exercise(browser, url, offline):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.route('**/options.json', lambda route: route.fulfill(
         status=503 if offline else 200, json={'ready': not offline}))
+    requests = []
+    pending = []
+
+    def validation(route):
+        requests.append(route.request.url)
+        if len(requests) == 2:
+            pending.append(route)
+            return
+        route.fulfill(status=422 if len(requests) == 1 else 200, json={'valid': len(requests) > 1})
+
+    page.route('**/validation.json', validation)
     text = lambda name: page.get_by_text(name, exact=True)
     try:
         page.goto(url)
@@ -34,10 +44,12 @@ def exercise(browser, url, offline):
         expect(text('Invalid demo details')).to_have_count(0)
         text('Records').click()
         expect(text('Options unavailable' if offline else 'Options available')).to_be_visible()
+        expect(text('Sol')).to_be_visible()
         for value in ('Luz', 'Ana'):
             page.get_by_label('Record', exact=True).fill(value)
             text('Save').click()
             expect(text(value)).to_be_visible()
+        expect(text('Sol')).to_be_visible()
         expect(text('Luz')).to_have_count(0)
         page.get_by_label('Search').fill('Lu')
         expect(text('Ana')).to_have_count(0)
@@ -47,6 +59,25 @@ def exercise(browser, url, offline):
         page.get_by_label('Search').fill('')
         expect(text('Ana')).to_have_count(0)
         expect(text('Delete')).to_have_count(0)
+        expect(text('Sol')).to_be_visible()
+        review = page.get_by_label('Review content')
+        review.fill('Draft')
+        review.press('Enter')
+        expect(text('Review failed')).to_be_visible()
+        expect(review).to_be_focused()
+        text('Edit again').click()
+        with page.expect_request('**/validation.json'):
+            text('Review').click()
+        expect(text('Checking')).to_be_visible()
+        text('Edit again').click()
+        review.fill('Corrected')
+        text('Review').click()
+        expect(text('Review passed')).to_be_visible()
+        assert len(pending) == 1 and len(requests) == 3, requests
+        pending.pop().fulfill(status=422, json={'valid': False})
+        page.evaluate('() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
+        expect(text('Review passed')).to_be_visible()
+        expect(text('Review failed')).to_have_count(0)
         # A single JS task dispatches all clicks before a queued render.
         def batch(*buttons):
             page.evaluate("""names => {
@@ -64,7 +95,13 @@ def exercise(browser, url, offline):
         expect(text('Active')).to_be_visible()
         batch('Raise', 'Clear')
         expect(text('Score 0')).to_be_visible()
-        text('Home').click()
+        text('Broken link').click()
+        expect(text('Page not found')).to_be_visible()
+        page.go_back()
+        expect(text('Records')).to_be_visible()
+        page.go_forward()
+        expect(text('Page not found')).to_be_visible()
+        text('Return').click()
         expect(text('Workspace')).to_be_visible()
         assert not errors, errors
     finally:
@@ -79,13 +116,9 @@ def main():
     with ExitStack() as stack:
         pw = stack.enter_context(sync_playwright())
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
-        preview = subprocess.Popen([CLI, 'run', '--no-open'], cwd=APP)
-        stack.callback(preview.wait, 5)
-        stack.callback(preview.terminate)
-        time.sleep(.5)
-        assert preview.poll() is None
+        subprocess.run([CLI, 'build', 'esm'], cwd=APP, check=True)
         urls = {t: stack.enter_context(serve(APP / 'dist' / t / 'dist')) for t in TARGETS}
-        urls['esm'] = 'http://127.0.0.1:4173/'
+        urls['esm'] = stack.enter_context(serve(APP / 'dist/esm'))
         for target, url in urls.items():
             for offline in (False, True):
                 print(target, 'offline' if offline else 'online', flush=True)

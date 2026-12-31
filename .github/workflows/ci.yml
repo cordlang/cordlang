@@ -172,7 +172,7 @@ jobs:
   c06-behavior:
     name: C06 list selection and source counts
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     defaults:
@@ -234,6 +234,14 @@ jobs:
           set -euo pipefail
           python3 tests/corpus_browser.py "$RUN/behavior/corpus.json" 2>&1 | tee "$RUN/logs/corpus.log"
           python3 -B tests/flows_browser.py 2>&1 | tee "$RUN/logs/flows.log"
+
+      - name: Verify paired edits and small application reserve
+        timeout-minutes: 16
+        run: |
+          set -euo pipefail
+          python3 -B bench/storefront/edits.py 2>&1 | tee "$RUN/logs/edits.log"
+          python3 -B bench/storefront/edits_browser.py 2>&1 | tee "$RUN/logs/edits-browser.log"
+          python3 -B tests/reserve_browser.py 2>&1 | tee "$RUN/logs/reserve.log"
 
       - name: Reproduce source counts and check evidence before upload
         timeout-minutes: 5

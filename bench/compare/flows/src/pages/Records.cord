@@ -1,12 +1,18 @@
-state score=0,active=false,draft="",saved="",query=""
+use ../components/Validation
+state reviewing=false,backup="Sol",score=0,active=false,draft="",saved="",query=""
 fetch options="/options.json"
 computed visible=saved&&saved.includes(query)
+computed other=backup&&backup.includes(query)
 main
   h1 "Records"
   form @submit=setSaved(draft)
     input text bind=draft aria-label="Record"
     @submit "Save"
   input search bind=query aria-label="Search"
+  if other
+    div id=secondary
+      p "#{backup}"
+      btn "Remove secondary" @click=setBackup("")
   if visible
     p "#{saved}"
     btn "Delete" @click=setSaved("")
@@ -23,3 +29,10 @@ main
     p "Active"
   else
     p "Idle"
+  form @submit=setReviewing(true)
+    input text bind=draft aria-label="Review content" required
+    @submit "Review"
+  if reviewing
+    Validation
+    btn "Edit again" @click=setReviewing(false)
+  link "Broken link" to=/missing

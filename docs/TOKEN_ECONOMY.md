@@ -17,20 +17,20 @@ Para consultar la estructura de Shop, el resumen cuesta 65 tokens frente a 509 a
 
 ## Seguimiento por ticket
 
-[Auditoría, archivos, líneas y pendientes C01–C24](../resource.md). **C01 verificado; C02–C24 parciales.** La evidencia post-merge es del mismo árbol base, no del nuevo candidato: [Windows, goldens 116/0/0](https://github.com/cordlang/cordlang/actions/runs/52667986179/job/162992078135), [Ubuntu, goldens 127/0/0 y smoke 20/0](https://github.com/cordlang/cordlang/actions/runs/52667986179/job/162992078465) y [ASAN/UBSAN, goldens 127/0/0](https://github.com/cordlang/cordlang/actions/runs/52667986179/job/162992078431). El formato de los goldens es aprobados/fallidos/reescritos.
+[Auditoría, archivos, líneas y pendientes C01–C24](../resource.md). **C01–C10 tienen pruebas de aceptación para el alcance indicado abajo. C11–C24 siguen parciales.** [CI de C10](https://github.com/cordlang/cordlang/actions/runs/52886638578). El trabajo posterior de reserva y ediciones se comprueba en cada nuevo SHA. El resto de este párrafo corresponde al punto de partida histórico. La evidencia post-merge es del mismo árbol base, no del nuevo candidato: [Windows, goldens 116/0/0](https://github.com/cordlang/cordlang/actions/runs/52667986179/job/162992078135), [Ubuntu, goldens 127/0/0 y smoke 20/0](https://github.com/cordlang/cordlang/actions/runs/52667986179/job/162992078465) y [ASAN/UBSAN, goldens 127/0/0](https://github.com/cordlang/cordlang/actions/runs/52667986179/job/162992078431). El formato de los goldens es aprobados/fallidos/reescritos.
 
 | Ticket | Avance | Pendiente para cerrar |
 |---|---|---|
 | C01 | **Verificado:** captura de stderr en PowerShell y búsqueda literal | Cerrado para la regresión de Windows indicada arriba |
-| C02 | Conjuntos dinámicos de nombres y contextos, rutas dinámicas; pruebas de 255, 256, 257, 300 y 1.000 declaraciones | Ampliar pruebas de contextos anidados |
-| C03 | Conjunto de rutas visitadas con hash, 1.000 imports, ciclos y diamantes; alias explícito y prueba de symlink condicional | Identidad de rutas y alias en distintos sistemas de archivos |
-| C04 | Recuentos y hashes de Loma; manifiesto de fuentes y reporte por SHA con dos encodings | Extender la evidencia más allá de list_if y cubrir el corpus completo |
-| C05 | Medianas, p95, CPU por fase, nodos y bytes reservados en IR (no RSS) | Memoria total por fase |
-| C06 | Loma y casos pequeños; las 20 ediciones pareadas solo prueban compilación; list_if.selection verificada localmente (7 positivos y mutante detectado) | Repetición CI del candidato publicado; después, login, formulario, rutas, CRUD y 60 aplicaciones de reserva |
-| C07 | Arena de 64 nodos IR por bloque, validada con sanitizadores | Medir memoria total en el corpus |
-| C08 | Ruta única por programa IR y snapshots independientes | Internado, FileId y spans |
-| C09 | Lecturas y escrituras de dos acciones en IR (no prueba batching) | IR tipado de expresiones, lecturas y escrituras |
-| C10 | @step y @toggle en cuatro destinos | Actualizaciones de estado y orden de eventos |
+| C02 | Se comprueban declaraciones y proveedores anidados en límites de 127 a 1.000, con posición del diagnóstico negativo | Cobertura en compact_scale |
+| C03 | Rutas normalizadas, diferencias de mayúsculas según el volumen, enlaces, alias, ciclos, diamantes y 1.000 imports | Los enlaces que el sistema impida crear se informan como SKIP |
+| C04 | Cuatro casos del manifiesto con interacción, 22 ratios reproducibles, SHA y dos encodings | Sin extrapolar al consumo de agentes |
+| C05 | CPU y memoria residente al final de cinco fases en 16 compilaciones | Las muestras de RSS no son máximos por fase |
+| C06 | Siete ejecuciones positivas y un mutante en lista, 26 comprobaciones en los otros casos, dos rutas y página ausente, formulario 422→200 con respuesta tardía, edición y búsqueda, 20 ediciones pareadas en navegador y [60 programas de reserva](../bench/reserve/README.md) | Los programas pequeños no tienen controles manuales. Las 20 ediciones se comparan en ESM y React manual |
+| C07 | Arena, vectores bajo demanda y contabilidad de bloques, hijos, tablas, cadenas y expresiones en el corpus | Excluye AST prestado y costes internos del asignador |
+| C08 | Internado por programa, identificadores de archivo, rangos estructurales en imports, liberación y clonación | Rangos por línea, no límites exactos de tokens |
+| C09 | Operandos tipados y lecturas/escrituras locales en el subconjunto de expresiones, con pruebas para miembros y setters | Las expresiones de host no admitidas quedan opacas |
+| C10 | Actualizaciones acumulativas de @step y @toggle, orden con reinicio e interacción en los cuatro destinos | Los setters explícitos conservan su semántica |
 | C11 | Clases compactas y contenedores con prefijo propio | Estilos y variantes sin colisiones con props |
 | C12 | 2.000 reescrituras canónicas verificando cuatro salidas, no 2.000 aplicaciones | Reescritura por AST con comentarios y mapas |
 | C13 | Seis componentes de presentación y esquema de contexto | Esquema de diseño, slots y componentes tipados |
