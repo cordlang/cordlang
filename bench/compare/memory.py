@@ -19,6 +19,9 @@ def sample(entry, target):
     if list(rss) != PHASES or (sys.platform in ('linux', 'darwin', 'win32') and
                                not all(isinstance(n, int) and n > 0 for n in rss.values())):
         raise ValueError(record)
+    parts = [record[f'ir_{field}_bytes'] for field in ('program', 'pool', 'child', 'string')]
+    if min(parts) <= 0 or sum(parts) != record['ir_total_bytes']:
+        raise ValueError(record)
     return record
 
 

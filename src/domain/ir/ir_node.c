@@ -29,8 +29,7 @@ IrNode *ir_node_create(IrKind kind, const char *name, const char *value,
   n->col = col;
   n->file = program->entry_file;
   n->origin = NULL;
-  n->cap = 4;
-  n->kids = calloc(n->cap, sizeof(IrNode *));
+  /* Leaf nodes need no child vector. */
   return n;
 }
 
@@ -48,9 +47,11 @@ void ir_add_kid(IrNode *parent, IrNode *child) {
     return;
   }
   if (parent->n_kids >= parent->cap) {
-    parent->cap *= 2;
-    parent->kids =
-        realloc(parent->kids, parent->cap * sizeof(IrNode *));
+    size_t cap = parent->cap ? parent->cap * 2 : 4;
+    IrNode **kids = realloc(parent->kids, cap * sizeof *kids);
+    if (!kids) abort();
+    parent->kids = kids;
+    parent->cap = cap;
   }
   parent->kids[parent->n_kids++] = child;
 }

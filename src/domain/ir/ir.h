@@ -73,6 +73,12 @@ typedef struct {
 IrProgram *ir_from_ast(Node *ast_root, const char *entry_file);
 void ir_free(IrProgram *p);
 
+typedef struct {
+  size_t program_bytes, pool_bytes, child_bytes, string_bytes;
+} IrMemory;
+
+IrMemory ir_memory(const IrProgram *program);
+
 /* Human-readable tree dump for `cordlang compile file.cord --ir`. Caller frees. */
 char *ir_dump(const IrProgram *p);
 
