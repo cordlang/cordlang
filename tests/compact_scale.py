@@ -1,4 +1,5 @@
 """Exercise module resolution, large symbol tables and compact UI lowering."""
+import json
 import os
 import subprocess
 import tempfile
@@ -26,6 +27,18 @@ with tempfile.TemporaryDirectory() as folder:
         defs = ''.join(f'def Item{i}\n  p "OK"\n' for i in range(size))
         run(defs + f'def App\n  Item{size-1}\n', 'check')
         run(defs + 'def Item1\n  p "dup"\n', 'check', error='duplicate component')
+    for size in (127, 128, 129, 255, 256, 257, 300, 1000):
+        contexts = ''.join(f'context Theme{i} = "light"\n' for i in range(size))
+        nested = (contexts + 'def App\n  state theme="dark"\n'
+                  '  provide Theme0 value=theme\n'
+                  f'    provide Theme{size-1} value=theme\n'
+                  '      p "OK"\n')
+        assert json.loads(run(nested, 'check', '--json')) == [], size
+        missing = nested.replace(f'provide Theme{size-1} ', f'provide Theme{size} ')
+        warning, = json.loads(run(missing, 'check', '--json'))
+        assert (warning['level'], warning['line'], warning['col']) == ('warning', size+4, 12), warning
+        assert f"provide 'Theme{size}' has no matching context" in warning['message'], warning
+    print('PASS nested provider boundaries and diagnostic positions')
     modules = root / 'parts'
     modules.mkdir()
     (modules / 'Shared.cord').write_text('def Shared\n  p "OK"\n')
