@@ -227,13 +227,19 @@ jobs:
           set -euo pipefail
           python3 tests/run_list_if_browser.py --results "$RUN/behavior" 2>&1 | tee "$RUN/logs/behavior.log"
 
+      - name: Verify development corpus in Chromium
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          python3 tests/corpus_browser.py "$RUN/behavior/corpus.json" 2>&1 | tee "$RUN/logs/corpus.log"
+
       - name: Reproduce source counts and check evidence before upload
         timeout-minutes: 5
         run: |
           set -euo pipefail
           exec > >(tee "$RUN/logs/source.log") 2>&1
           for out in source source-repeat; do
-            node bench/compare/source-report.cjs --behavior "$RUN/behavior/behavior.json" --out "$RUN/$out"
+            node bench/compare/source-report.cjs --behavior "$RUN/behavior/behavior.json" --corpus "$RUN/behavior/corpus.json" --out "$RUN/$out"
           done
           for file in source.csv source-summary.json; do
             test -s "$RUN/source/$file"
@@ -261,16 +267,17 @@ jobs:
           assert {r["encoding"] for r in rows} == set(encodings)
           summary = json.loads((root / "source/source-summary.json").read_text())
           assert summary["commit"] == sha and summary["case_statuses"] == {
-              "list_if": "pass", "counter": "not_verified", "catalog": "not_verified", "loma": "not_verified"}
+              "list_if": "pass", "counter": "pass", "catalog": "pass", "loma": "pass"}
           ratios = [r for r in summary["comparisons"] if r["savings_percent"] is not None]
-          assert len(ratios) == 12 and all(r["case"] == "list_if" and r["evidence"] == "functional_only"
+          assert len(ratios) == 22
+          assert all(r["evidence"] == "functional_only"
                                            and math.isfinite(r["savings_percent"]) for r in ratios)
-          assert {(r["implementation"], r["reference"], r["scope"], r["encoding"]) for r in ratios} == {
+          assert {(r["implementation"], r["reference"], r["scope"], r["encoding"]) for r in ratios if r["case"] == "list_if"} == {
               ("cord-"+t, "manual-"+t, s, e) for t,s,e in
               itertools.product(("react","svelte","vue"), ("component","project"), encodings)}
           esm = [r for r in summary["comparisons"] if r["implementation"] == "cord-esm"]
           assert len(esm) == 4 and all(r["savings_percent"] is None and r["reason"] == "no_reference" for r in esm)
-          print("7 browser passes, specific mutant detected, 12 reproducible source ratios on", sha)
+          print("All four cases passed, specific mutant detected, 22 reproducible source ratios on", sha)
           PY
 
       - name: Preserve evidence (including partial failure logs)

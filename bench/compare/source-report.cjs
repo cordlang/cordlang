@@ -133,7 +133,18 @@ function compare(source, ref, qualified) {
   return {savings_percent:reason ? null : 100 * (1 - source / ref),reason};
 }
 
-function report(input, manifest, healthy, tok) {
+function corpusEvidence(data, sha) {
+  const urls = n => Array.from({length:n}, (_,i) => 'http://127.0.0.1:' + (4173+i));
+  const required = {counter:urls(6), catalog:urls(5),
+    loma:['esm','react','svelte','vue','manual'].flatMap(t => [1280,768,390].map(w => t+' '+w))};
+  demand(data.schema === 1 && data.commit === sha && isObject(data.cases) &&
+    sameSet(Object.keys(data.cases),Object.keys(required)), 'Wrong corpus revision or cases');
+  for (const [key,expected] of Object.entries(required))
+    demand(Array.isArray(data.cases[key]) && sameSet(data.cases[key],expected), 'Missing interaction: '+key);
+  return new Set(Object.keys(required));
+}
+
+function report(input, manifest, healthy, tok, corpus = new Set()) {
   const lines = [csv(COLUMNS)], totals = [], comparisons = [], cache = new Map(), case_statuses = {};
   function file(p) {
     if (!cache.has(p)) {
@@ -144,7 +155,7 @@ function report(input, manifest, healthy, tok) {
     return cache.get(p);
   }
   for (const c of manifest.cases) {
-    const verified = c.id === 'list_if' && healthy;
+    const verified = healthy && (c.id === 'list_if' || corpus.has(c.id));
     const status = verified ? 'pass' : 'not_verified';
     const kind = verified ? 'functional_only' : 'none';
     case_statuses[c.id] = status;
@@ -164,7 +175,7 @@ function report(input, manifest, healthy, tok) {
         perImpl.set(i.id,tokens);
         totals.push({case:c.id,implementation:i.id,target:i.target,scope,view,encoding,bytes,tokens,status,evidence:kind});
       }
-      if (c.id === 'list_if') for (const i of c.implementations.filter(i=>i.id.startsWith('cord-'))) {
+      if (c.id === 'list_if' || corpus.has(c.id)) for (const i of c.implementations.filter(i=>i.id.startsWith('cord-'))) {
         const source = perImpl.get(i.id), ref = i.reference === null ? null : perImpl.get(i.reference);
         comparisons.push({case:c.id,scope,view,encoding,implementation:i.id,reference:i.reference,
           source_tokens:source,reference_tokens:ref,...compare(source,ref,verified),evidence:kind});
@@ -199,7 +210,7 @@ function main(args) {
   const options = {};
   for (let i=0; i<args.length; i+=2) {
     const key=args[i];
-    demand(['--behavior','--out'].includes(key) && !Object.hasOwn(options,key) && isText(args[i+1]), 'Invalid arguments (see --help)');
+    demand(['--behavior','--out','--corpus'].includes(key) && !Object.hasOwn(options,key) && isText(args[i+1]), 'Invalid arguments (see --help)');
     options[key] = args[i+1];
   }
   demand(options['--behavior'] && options['--out'], 'Missing --behavior or --out');
@@ -210,7 +221,9 @@ function main(args) {
   const manifest = JSON.parse(input.read(MANIFEST));
   validateManifest(manifest);
   const healthy = evidence(JSON.parse(normalize(fs.readFileSync(behavior))),input.commit);
-  const result = report(input,manifest,healthy,tokenizer());
+  const corpus = options['--corpus'] ?
+    corpusEvidence(JSON.parse(normalize(fs.readFileSync(options['--corpus']))),input.commit) : new Set();
+  const result = report(input,manifest,healthy,tokenizer(),corpus);
   input.clean();
   // Never truncate existing evidence; roll back only files created by this invocation.
   if (!fs.existsSync(out)) fs.mkdirSync(out);
