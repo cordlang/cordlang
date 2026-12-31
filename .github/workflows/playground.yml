@@ -57,21 +57,9 @@ jobs:
         run: bash playground/build_wasm.sh
 
       - name: Verify tracked bundles match rebuild
-        id: drift
         run: |
           set -euo pipefail
           git diff --exit-code playground/cordlang.js playground/cordlang.wasm
-
-      - name: Preserve rebuilt bundles on drift
-        if: failure() && steps.drift.outcome == 'failure'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: playground-rebuild
-          path: |
-            playground/cordlang.js
-            playground/cordlang.wasm
-          if-no-files-found: error
-          retention-days: 1
 
       - name: Package playground zip
         run: |
