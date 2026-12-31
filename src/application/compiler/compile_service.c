@@ -103,7 +103,8 @@ char *compile_service_source(const char *source, size_t source_len,
   IrProgram *ir = ir_from_ast(result.ast->root, label);
   char *out = NULL;
   if (want_ir) {
-    out = ir_dump(ir);
+    const char *sources = getenv("CORDLANG_IR_SOURCES");
+    out = ir_dump_sources(ir, sources && !strcmp(sources, "1"));
   } else if (ir && backend && backend->generate_from_ir) {
     out = backend->generate_from_ir(ir);
   } else if (backend && backend->generate) {
@@ -185,7 +186,8 @@ char *compile_service_file_with_passes(const char *cord_path,
 
   char *out = NULL;
   if (want_ir) {
-    out = ir_dump(ir);
+    const char *sources = getenv("CORDLANG_IR_SOURCES");
+    out = ir_dump_sources(ir, sources && !strcmp(sources, "1"));
   } else if (ir && backend->generate_from_ir) {
     out = backend->generate_from_ir(ir);
   } else if (backend->generate) {

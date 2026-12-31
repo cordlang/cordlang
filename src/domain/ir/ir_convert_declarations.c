@@ -13,10 +13,9 @@ IrNode *ir_convert_declaration(const Node *node, IrProgram *program) {
          reparent. Simpler: emit first prop as this node and siblings via kids.
          Actually: props container has TEXT children (name=value default). */
       IrNode *bag =
-          ir_node_create(IR_PROP, NULL, NULL, NULL, node->line, node->col, program);
+          ir_node_create(IR_PROP, "__props__", NULL, NULL, node->line, node->col, program);
       /* mark bag name as "__props__" so dump can flatten or show group */
-      free(bag->name);
-      bag->name = ir_xstrdup("__props__");
+
       for (size_t i = 0; i < node->children_len; i++) {
         Node *ch = node->children[i];
         if (!ch) continue;

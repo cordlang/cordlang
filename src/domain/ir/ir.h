@@ -3,6 +3,7 @@
 
 #include "domain/ast/ast.h"
 #include <stddef.h>
+#include "domain/collections/string_set.h"
 
 /*
  * Canonical post-AST Intermediate Representation.
@@ -45,13 +46,16 @@ typedef enum {
   IR_FOREIGN, /* host component from external lib; name=Comp, value=default module */
 } IrKind;
 
+typedef unsigned IrFileId; /* one-based index, zero means unknown */
+
 typedef struct IrNode {
   IrKind kind;
   StateAction action; /* event value2 is the read/write state for explicit actions */
   char *name;  /* tag, component name, hook kind */
   char *value; /* path, expr, etc */
   char *value2;
-  int line, col;
+  int line, col, end_line, end_col;
+  IrFileId file_id;
   const char *file; /* interned by enclosing program */
   /* Weak pointer to the AST node that produced this IR node (not owned). */
   Node *origin;
@@ -64,6 +68,9 @@ typedef struct {
   /* Weak: AST that produced this program (not owned; caller keeps AST alive). */
   AST *origin_ast;
   char *entry_file;
+  CordStringSet strings;
+  const char **files;
+  size_t file_count, file_cap;
   struct IrBlock *blocks;
   size_t node_count, reserved_bytes;
 } IrProgram;
@@ -81,6 +88,7 @@ IrMemory ir_memory(const IrProgram *program);
 
 /* Human-readable tree dump for `cordlang compile file.cord --ir`. Caller frees. */
 char *ir_dump(const IrProgram *p);
+char *ir_dump_sources(const IrProgram *p, int sources);
 
 const char *ir_kind_name(IrKind k);
 

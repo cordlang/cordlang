@@ -83,6 +83,7 @@ Node *node_clone(const Node *node) {
   node_validate((Node *)node);
   Node *n = node_create(node->type, node->value, node->line, node->col);
   n->action = node->action;
+  n->end_col = node->end_col;
   if (node->state_target) n->state_target = strdup(node->state_target);
   if (node->value2) {
     n->value2 = strdup(node->value2);

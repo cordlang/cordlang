@@ -87,6 +87,11 @@ with tempfile.TemporaryDirectory() as folder:
     (project / "Child.cord").write_text('def Child\n  p "child"\n')
     run("check", "../project/app.cord", cwd=sibling)
     run("check", str(project / "app.cord"), cwd=sibling)
+    mapped = subprocess.check_output([CLI, "compile", "app.cord", "--ir"], cwd=project,
+                                     env=dict(os.environ, CORDLANG_IR_SOURCES="1"), text=True)
+    child, = [row for row in mapped.splitlines() if "COMPONENT Child " in row]
+    assert "source[2]=" in child and "Child.cord end=2:12" in child, child
+    assert "source[" not in run("compile", "app.cord", "--ir", cwd=project)
     for path in ("../project/app.cord", str(project / "app.cord")):
         assert "child" in run("compile", path, "--backend", "react", cwd=sibling)
     (project / "parts").mkdir()

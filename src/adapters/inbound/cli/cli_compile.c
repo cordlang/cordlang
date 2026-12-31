@@ -246,7 +246,8 @@ int cli_cmd_compile(int argc, char **argv) {
       }
       ir = with_passes;
     }
-    char *dump = ir_dump(ir);
+    const char *sources = getenv("CORDLANG_IR_SOURCES");
+    char *dump = ir_dump_sources(ir, sources && !strcmp(sources, "1"));
     int rc = dump ? 0 : 1;
     if (dump) {
       printf("%s", dump);

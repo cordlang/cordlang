@@ -10,6 +10,7 @@ typedef struct {
   char *data;
   size_t len;
   size_t cap;
+  int sources;
 } DumpBuf;
 
 static void db_init(DumpBuf *b) {
@@ -156,15 +157,18 @@ static void dump_node(DumpBuf *b, const IrNode *n, int depth) {
       break;
   }
 
+  if (b->sources && (n->kind == IR_COMPONENT || n->kind == IR_LAYOUT) && n->file)
+    db_printf(b, " source[%u]=%s end=%d:%d", n->file_id, n->file, n->end_line, n->end_col);
   if (n->line > 0) db_printf(b, "  @%d:%d", n->line, n->col);
   db_puts(b, "\n");
 
   for (size_t i = 0; i < n->n_kids; i++) dump_node(b, n->kids[i], depth + 1);
 }
 
-char *ir_dump(const IrProgram *p) {
+char *ir_dump_sources(const IrProgram *p, int sources) {
   DumpBuf b;
   db_init(&b);
+  b.sources = sources;
   if (!b.data) return NULL;
   if (!p || !p->root) {
     db_puts(&b, "(empty IR)\n");
@@ -173,3 +177,5 @@ char *ir_dump(const IrProgram *p) {
   dump_node(&b, p->root, 0);
   return b.data;
 }
+
+char *ir_dump(const IrProgram *p) { return ir_dump_sources(p, 0); }

@@ -2,9 +2,11 @@
 #include "domain/expressions/expr.h"
 #include <stdlib.h>
 #include <string.h>
-char *ir_xstrdup(const char *s) {
+char *ir_intern(IrProgram *program, const char *s) {
   if (!s) return NULL;
-  return strdup(s);
+  CordStringSet *strings = &program->strings;
+  if (cord_insert(strings, s) < 0) abort();
+  return strings->keys[cord_slot(strings, s)];
 }
 
 IrNode *ir_node_create(IrKind kind, const char *name, const char *value,
@@ -22,9 +24,9 @@ IrNode *ir_node_create(IrKind kind, const char *name, const char *value,
   program->node_count++;
   if (!n) return NULL;
   n->kind = kind;
-  n->name = ir_xstrdup(name);
-  n->value = ir_xstrdup(value);
-  n->value2 = ir_xstrdup(value2);
+  n->name = ir_intern(program, name);
+  n->value = ir_intern(program, value);
+  n->value2 = ir_intern(program, value2);
   n->line = line;
   n->col = col;
   n->file = program->entry_file;
@@ -60,9 +62,7 @@ static void ir_node_free(IrNode *n) {
   if (!n) return;
   for (size_t i = 0; i < n->n_kids; i++) ir_node_free(n->kids[i]);
   free(n->kids);
-  free(n->name);
-  free(n->value);
-  free(n->value2);
+  /* Interned strings remain valid until the program is destroyed. */
 }
 
 void ir_free_node(IrNode *n) { ir_node_free(n); }

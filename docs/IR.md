@@ -153,3 +153,16 @@ Use `ir_else_for(parent, index)` for an adjacent else. Walk nested if and for bo
 ## Storefront integration
 
 Use --pass compact-flags to coalesce repeated true-valued bold, muted, center, between and sticky flags on lowercase elements. This opt-in pass keeps component props, custom attributes and events. It reduces emitted repetition without changing the authored source. [Example and test instructions](../bench/storefront/README.md).
+
+### Source identity and lifetime
+
+Set `CORDLANG_IR_SOURCES=1` with `compile file.cord --ir` to show the
+one-based file ID, path and structural end position for each component.
+IDs are local to one program. The entry path is registered first. A component
+inherits its defining module and descendants inherit that ID. The start is the
+parser location. The end is the exclusive byte column at the end of the last
+mapped line in the subtree, excluding CR/LF. These are structural ranges,
+not token-exact replacement boundaries. Synthetic nodes may have point ranges.
+Program-owned interned strings must be treated as immutable. The AST origin
+is borrowed. Call ir_free before freeing the AST. Memory profiles include
+the string index and file table as well as owned strings and child capacity.
